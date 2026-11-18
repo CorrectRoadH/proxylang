@@ -18,7 +18,7 @@ Concord 文档检查由本地维护者独立完成，release workflow 不安装 
 
 ## 发布身份与触发
 
-npm Trusted Publisher 必须绑定本仓库的 release.yml 与允许发布的身份；首次包名认领由包所有者完成，不把本地登录当作 CI 授权。发布使用 GitHub 托管 runner、OIDC 与 npm 12.2.1，只有发布 job 开启 id-token:write，不存长期 npm token。
+npm Trusted Publisher 必须绑定本仓库的 release.yml 与允许发布的身份；首次包名认领由包所有者完成，不把本地登录当作 CI 授权。发布使用 GitHub 托管 runner、OIDC 与 npm 12.2.3，只有发布 job 开启 id-token:write，不存长期 npm token。
 
 已获授权后，维护者推送 main 的同版本 tag 触发发布。手动 workflow 必须选择 main；默认 publish=false，只检查、打包与验证公开完整性；显式 publish=true 才执行发布。workflow 的存在和检查通过都不构成授权。
 

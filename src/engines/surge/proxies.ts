@@ -17,9 +17,12 @@ export function surgeProxy(
     String(node.port),
   ];
   switch (node.type) {
+    case "socks5":
     case "http":
       if (node.username) params.push(`username=${atom(secret(node.username))}`);
       params.push(`password=${atom(secret(node.password))}`);
+      if (node.type === "http" && node.surge?.testUrl)
+        params.push(`test-url=${node.surge.testUrl}`);
       break;
     case "hysteria2":
       params.push(`password=${atom(secret(node.password))}`);
@@ -64,7 +67,12 @@ export function surgeProxy(
       `udp-relay=${node.surge?.udpRelay ?? true}`,
       `block-quic=${node.surge?.blockQuic ?? "off"}`,
     );
-  if (node.type !== "shadowsocks" && "surge" in node && node.surge?.blockQuic !== undefined)
+  if (
+    node.type !== "shadowsocks" &&
+    node.type !== "http" &&
+    "surge" in node &&
+    node.surge?.blockQuic !== undefined
+  )
     params.push(`block-quic=${node.surge.blockQuic}`);
   if (node.via) params.push(`underlying-proxy=${name(node.via)}`);
   return params.join(", ");

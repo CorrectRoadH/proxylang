@@ -184,6 +184,7 @@ function nodeConstructor<K extends ProxyNode["type"]>(type: K) {
 }
 export const proxy = {
   builder: proxyBuilder,
+  socks5: nodeConstructor("socks5"),
   http: nodeConstructor("http"),
   trojan: nodeConstructor("trojan"),
   anytls: nodeConstructor("anytls"),
@@ -226,6 +227,7 @@ export const surge = {
       "ruleSet",
     ),
   },
+  fallback: () => created({ type: "surge-fallback" as const }, "algorithm"),
   smart: () => created({ type: "surge-smart" as const }, "algorithm"),
   tailscale: tunnel("tailscale"),
   wireguard: tunnel("wireguard"),

@@ -170,15 +170,24 @@ export const tunnelSchema = z.discriminatedUnion("type", [
 export type SurgeTunnel = z.infer<typeof tunnelSchema>;
 const groupSchema = z.strictObject({
   id: idSchema,
-  type: z.enum(["select", "smart"]),
+  type: z.enum(["select", "smart", "fallback"]),
   members: list(policy),
+  hidden: z.boolean().optional(),
+  category: z
+    .string()
+    .min(1)
+    .regex(/^[^,=\r\n]+$/)
+    .optional(),
   url: url.optional(),
   intervalSeconds: z.number().int().positive().max(2147483647).optional(),
   timeoutSeconds: z.number().int().positive().max(3600).optional(),
 });
 export const groupTestSchema = groupSchema
-  .pick({ url: true, intervalSeconds: true, timeoutSeconds: true })
-  .required({ url: true });
+  .pick({ hidden: true, category: true, url: true, intervalSeconds: true, timeoutSeconds: true })
+  .refine(
+    (g) =>
+      g.url !== undefined || (g.intervalSeconds === undefined && g.timeoutSeconds === undefined),
+  );
 export type SurgeGroup = z.infer<typeof groupSchema>;
 type NoSniff = { readonly includeSniffed?: never };
 export type SurgeCondition = { readonly noResolve?: boolean } & (

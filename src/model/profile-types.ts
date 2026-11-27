@@ -56,7 +56,9 @@ export type ProxyGroup<A extends GroupAlgorithm = GroupAlgorithm> = {
   readonly algorithm: A;
   readonly members: readonly Exit[];
   readonly surge?: {
-    readonly url: string;
+    readonly hidden?: boolean;
+    readonly category?: string;
+    readonly url?: string;
     readonly intervalSeconds?: number;
     readonly timeoutSeconds?: number;
   };
@@ -137,7 +139,7 @@ type Common = {
   readonly routes: Fragments<Route>;
   readonly fallback: Exit;
 };
-type Portable = Exclude<GroupAlgorithm, { type: "surge-smart" }>;
+type Portable = Exclude<GroupAlgorithm, { type: "surge-smart" | "surge-fallback" }>;
 export type ProfileDefinition = Common &
   (
     | {

@@ -22,6 +22,7 @@ export function clashProxy(
       if (node.portHopping) result.ports = node.portHopping.replaceAll(";", ",");
       if (node.portHoppingInterval !== undefined) result["hop-interval"] = node.portHoppingInterval;
       break;
+    case "socks5":
     case "http":
       result.password = secret(node.password);
       if (node.username) result.username = secret(node.username);

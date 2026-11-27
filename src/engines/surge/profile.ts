@@ -287,7 +287,7 @@ function renderProfile(
   lines.push("", "[Proxy Group]");
   for (const g of p.groups)
     lines.push(
-      `${name(g.id)} = ${[g.type, ...g.members.map(action), ...(g.url ? [`url=${g.url}`] : []), ...(g.intervalSeconds !== undefined ? [`interval=${g.intervalSeconds}`] : []), ...(g.timeoutSeconds !== undefined ? [`timeout=${g.timeoutSeconds}`] : [])].join(", ")}`,
+      `${name(g.id)} = ${[g.type, ...g.members.map(action), ...(g.hidden !== undefined ? [`hidden=${g.hidden}`] : []), ...(g.category ? [`category=${g.category}`] : []), ...(g.url ? [`url=${g.url}`] : []), ...(g.intervalSeconds !== undefined ? [`interval=${g.intervalSeconds}`] : []), ...(g.timeoutSeconds !== undefined ? [`timeout=${g.timeoutSeconds}`] : [])].join(", ")}`,
     );
   lines.push("", "[Rule]");
   for (const r of p.rules)

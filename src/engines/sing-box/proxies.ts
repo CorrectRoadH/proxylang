@@ -4,7 +4,7 @@ import { uuid } from "../../model/proxy-values.js";
 type Secrets = (s: Secret) => string;
 export function singboxProxy(node: ProxyNode, secret: Secrets): Record<string, Json> {
   const result: Record<string, Json> = {
-    type: node.type,
+    type: node.type === "socks5" ? "socks" : node.type,
     tag: node.id,
     server: node.server,
     server_port: node.port,
@@ -28,6 +28,7 @@ export function singboxProxy(node: ProxyNode, secret: Secrets): Record<string, J
       if (node.portHoppingInterval !== undefined)
         result.hop_interval = `${node.portHoppingInterval}s`;
       break;
+    case "socks5":
     case "http":
       result.password = secret(node.password);
       if (node.username) result.username = secret(node.username);

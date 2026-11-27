@@ -81,7 +81,7 @@ function lowerSurgeProfile(input: SurgeDefinitionInput) {
     if (definition.type !== "proxy-group") fail("INVALID_GROUP_DEFINITION");
     if (
       !definition.algorithm ||
-      !["select", "surge-smart", "auto"].includes(definition.algorithm.type)
+      !["select", "surge-smart", "surge-fallback", "auto"].includes(definition.algorithm.type)
     )
       fail("UNSUPPORTED_GROUP_ALGORITHM");
     exactDefinition(definition.algorithm, ["type"]);
@@ -89,7 +89,12 @@ function lowerSurgeProfile(input: SurgeDefinitionInput) {
     const { id } = definition;
     return {
       id,
-      type: definition.algorithm.type === "select" ? ("select" as const) : ("smart" as const),
+      type:
+        definition.algorithm.type === "surge-fallback"
+          ? ("fallback" as const)
+          : definition.algorithm.type === "select"
+            ? ("select" as const)
+            : ("smart" as const),
       members: definition.members.map(lower),
       ...definition.surge,
     };

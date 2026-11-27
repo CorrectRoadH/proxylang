@@ -93,9 +93,10 @@ const residential = proxy.http({
 | `group.select()` | 手动选择 | 所有引擎的手动选择组 |
 | `group.urltest({ url, intervalSeconds?, toleranceMs? })` | 固定参数测速 | sing-box 与 Mihomo 的 `urltest`；Surge 与 Stash 报 `GROUP_ALGORITHM_UNSUPPORTED` |
 | `group.auto()` | 按质量与可用性自动选择，由目标决定实现 | Surge 编码为 Smart，sing-box 与 Mihomo 编码为 URLTest；Stash 报 `GROUP_ALGORITHM_UNSUPPORTED` |
+| `surge.fallback()` | 顺序故障转移 | Surge 按声明顺序选择可用成员 |
 | `surge.smart()` | Surge Smart | 只用于 Surge 目标，成员只能是普通节点或 Surge 隧道，不能是分组或内置出口 |
 
-分组的 `surge?: { url, intervalSeconds?, timeoutSeconds? }` 是 Surge 专属的可用性测试参数，只用于 Surge 目标的 select 分组，编码与取值范围见 [Surge](surge.md#分组测试参数)。这个分组出现在其它引擎的 Profile 中，或者用于 Smart 分组时，报 `GROUP_OPTION_UNSUPPORTED`。
+Surge 的 select、smart、fallback 组支持 `hidden` 和 `category`。select 与 fallback 还支持 `url`、`intervalSeconds`、`timeoutSeconds`，设置时间参数时须提供 URL。
 
 `group.auto()` 的具体选择写进 check 结果的 `selections`。urltest 的 intervalSeconds 是 1–86400 整数，toleranceMs 是 0–60000 整数。默认测速参数与 Smart 成员约束见[目标与原生输出](../../targets/README.md)。
 

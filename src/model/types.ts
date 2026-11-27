@@ -93,8 +93,15 @@ export type Hysteria2Node = Omit<ProxyBase, "tcpFastOpen"> & {
   readonly portHopping?: string;
   readonly portHoppingInterval?: number;
 };
+export type Socks5Node = ProxyBase & {
+  readonly type: "socks5";
+  readonly password: Secret;
+  readonly username?: Secret;
+  readonly serverName?: never;
+};
 export type HttpNode = ProxyBase & {
   readonly type: "http";
+  readonly surge?: { readonly testUrl: string };
   readonly serverName?: never;
   readonly password: Secret;
   readonly username?: Secret;
@@ -126,6 +133,7 @@ export type ProxyNode =
   | TrojanNode
   | AnyTLSNode
   | Hysteria2Node
+  | Socks5Node
   | HttpNode
   | ShadowsocksNode
   | VMessNode
@@ -144,6 +152,7 @@ export type TailscaleEndpoint = {
 export type GroupAlgorithm =
   | { readonly type: "auto" }
   | { readonly type: "select" }
+  | { readonly type: "surge-fallback" }
   | { readonly type: "surge-smart" }
   | {
       readonly type: "urltest";

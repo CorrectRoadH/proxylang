@@ -14,6 +14,7 @@
 
 | 构造器 | 认证字段 | 其它字段与约束 |
 | --- | --- | --- |
+| `proxy.socks5` | `password` 必填、`username` 可选 | 支持 `via`；sing-box 生成 socks 出站，其他目标生成 socks5 |
 | `proxy.http` | `password` 必填、`username` 可选，均为秘密引用 | TCP-only；不接受 TLS 或 Surge UDP 选项 |
 | `proxy.trojan`、`proxy.anytls` | `password` 必填 | 可选 `serverName`、`skipCertVerify`；默认校验证书 |
 | `proxy.hysteria2` | `password` 必填 | 可选 `serverName`、`skipCertVerify`、`portHopping`、`portHoppingInterval`；支持 TCP/UDP，不接受 `tcpFastOpen` |

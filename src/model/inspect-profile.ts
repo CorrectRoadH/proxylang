@@ -94,10 +94,14 @@ export function inspectProfile(
     if (resource.type === "proxy-group") {
       if (
         resource.surge !== undefined &&
-        (profile.target.engine !== "surge" || resource.algorithm.type !== "select")
+        (profile.target.engine !== "surge" ||
+          !["select", "surge-smart", "surge-fallback"].includes(resource.algorithm.type))
       )
         error("GROUP_OPTION_UNSUPPORTED", path + ".surge", resource);
-      if (resource.algorithm.type === "surge-smart" && profile.target.engine !== "surge")
+      if (
+        ["surge-smart", "surge-fallback"].includes(resource.algorithm.type) &&
+        profile.target.engine !== "surge"
+      )
         error("ALGORITHM_ENGINE_MISMATCH", path + ".algorithm", resource);
       else if (
         (resource.algorithm.type === "auto" && profile.target.engine === "stash") ||

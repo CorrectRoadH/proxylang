@@ -32,7 +32,7 @@ export function diagnosticView(profile: Profile, inspected: InspectedProfile): P
   const groups = profile.groups.map((resource) => {
     const unsupported = surge
       ? resource.algorithm.type === "urltest"
-      : resource.algorithm.type === "surge-smart" ||
+      : ["surge-smart", "surge-fallback"].includes(resource.algorithm.type) ||
         (profile.target.engine === "stash" && resource.algorithm.type !== "select");
     const algorithm = unsupported ? { type: "select" } : resource.algorithm;
     const { surge: options, ...rest } = resource;
@@ -40,7 +40,7 @@ export function diagnosticView(profile: Profile, inspected: InspectedProfile): P
       ...rest,
       algorithm,
       members: resource.members.map(destination),
-      ...(surge && algorithm.type === "select" && options ? { surge: options } : {}),
+      ...(surge && options ? { surge: options } : {}),
     };
   });
   const stripName = <T extends { readonly id: string; readonly name?: string }>(resource: T) => {

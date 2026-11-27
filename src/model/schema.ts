@@ -200,7 +200,14 @@ export const nodeSchema = z
       .refine((node) => node.portHoppingInterval === undefined || node.portHopping !== undefined),
     z.strictObject({
       ...nodeBase,
+      type: z.literal("socks5"),
+      password: secretSchema,
+      username: secretSchema.optional(),
+    }),
+    z.strictObject({
+      ...nodeBase,
       type: z.literal("http"),
+      surge: z.strictObject({ testUrl: remoteBase.url }).optional(),
       serverName: z.undefined().optional(),
       password: secretSchema,
       username: secretSchema.optional(),

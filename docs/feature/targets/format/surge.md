@@ -1,6 +1,6 @@
 # Surge 原生输出
 
-Surge macOS 6.11.0 与 iOS 5.23.0 生成 UTF-8 `.conf`。托管行在文件开头，随后按声明编码 General、Proxy、Proxy Group、Rule、Host 和隧道 section。macOS 可用同版本的 `surge-cli --check` 检查配置，iOS 使用生成结果比对与设备验收。
+Surge macOS 6.12.0 与 iOS 6.0.0 生成 UTF-8 `.conf`。托管行在文件开头，随后按声明编码 General、Proxy、Proxy Group、Rule、Host 和隧道 section。macOS 可用同版本的 `surge-cli --check` 检查配置，iOS 使用生成结果比对与设备验收。
 
 ## 名字与引用
 
@@ -12,9 +12,17 @@ Surge macOS 6.11.0 与 iOS 5.23.0 生成 UTF-8 `.conf`。托管行在文件开�
 
 HTTP 编码用户名和密码；Trojan、AnyTLS 编码密码、SNI 与显式 TLS/TFO/UDP 参数。SS 编码 `ss`、`encrypt-method`、`udp-relay=true`、`block-quic=off`，显式选项按[节点契约](../../profile/library/proxies.md#目标选项与-udp)覆盖。
 
-VMess UUID 编为 `username`，固定 `vmess-aead=true`、`encrypt-method=aes-128-gcm`，TLS 用 `tls`/`sni`，WS 用 `ws`/`ws-path`/`ws-headers`。Hysteria2 使用 `hysteria2`、`port-hopping`、`port-hopping-interval`，保留未声明字段的原生默认。链式代理使用 `underlying-proxy`。macOS 6.11.0 的 `block-quic=auto` 由客户端按自适应模式执行。
+VMess UUID 编为 `username`，固定 `vmess-aead=true`、`encrypt-method=aes-128-gcm`，TLS 用 `tls`/`sni`，WS 用 `ws`/`ws-path`/`ws-headers`。Hysteria2 使用 `hysteria2`、`port-hopping`、`port-hopping-interval`，保留未声明字段的原生默认。链式代理使用 `underlying-proxy`。macOS 6.12.0 的 `block-quic=auto` 由客户端按自适应模式执行。
 
 select 编码 `select`，Smart 编码 `smart`，成员按声明顺序，不插入默认测试参数。select 首成员是新配置的初始选择，运行时持久选择由客户端拥有。`group.auto()` 选择 Smart；固定 `group.urltest()` 不支持，不生成 URLTest 默认 URL、间隔或容差。
+
+## VLESS
+
+`proxy.vless()` 将 UUID 秘密编为 `username`，默认使用 RAW，或用 `ws=true`、`ws-path`、可选的 `ws-headers=Host:…` 编码 WebSocket。显式 TLS 使用 `tls=true`、`sni`、可选的 `skip-cert-verify` 与 `alpn`。ALPN 标识须能安全写入参数，多项用双引号包住并以逗号连接。
+
+REALITY 仅支持 RAW。它用 `reality-public-key` 启用 TLS，使用 `sni` 和 `reality-short-id`，由 REALITY 握手验证服务端。REALITY 接受 `tls.skipCertVerify: false`，由原生握手验证服务端。声明 `tls.skipCertVerify: true` 或显式 ALPN 报 `PROXY_OPTION_UNSUPPORTED`。iOS 6.0.0 和 macOS 6.12.0 的 REALITY 默认使用 Chrome ClientHello。带 `utlsFingerprint: "chrome"` 的 REALITY 额外输出 `client-fingerprint=chromium-155`，让使用同一配置的 iOS 6.1.0+ 和 macOS 6.13.0+ 继续使用 Chrome。macOS 6.12.0 的原生检查接受此参数；iOS 6.0.0 的参数兼容性由设备验收覆盖。普通 TLS 上显式声明 Chrome 指纹报错，因为在这两个目标版本上的原生指纹选择不支持该语义。RAW 上显式 Vision 编码为 `flow=xtls-rprx-vision`。
+
+Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样的原生策略，`packetaddr` 报 `PROXY_OPTION_UNSUPPORTED`。VLESS 可直接被 UDP 路由或默认出口引用，前置链路仍须满足 UDP 检查。协议字段依据 [Surge VLESS 手册](https://manual.nssurge.com/policies/vless.html) 和两个目标版本的发布说明。
 
 ## 条件与路由
 

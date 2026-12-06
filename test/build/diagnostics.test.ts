@@ -18,14 +18,14 @@ import {
   explainProfile,
   type Profile,
 } from "proxylang";
-const surgeTarget = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+const surgeTarget = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
 const make = (p: Profile, secrets?: ReturnType<typeof defineSecrets>) =>
   checkBuild(defineBuild({ profiles: { one: p }, secrets })).profiles[0]!;
 // @feature docs/feature/targets/README.md#诊断
 test("retired versions identify the latest stable release for the requested platform", () => {
   for (const [engine, platform, version, latest] of [
-    ["surge", "macos", "6.10.0", "6.11.0"],
-    ["surge", "ios", "5.21.0", "5.23.0"],
+    ["surge", "macos", "6.11.0", "6.12.0"],
+    ["surge", "ios", "5.23.0", "6.0.0"],
     ["sing-box", "macos", "1.12.0", "1.14.4"],
     ["mihomo", "linux", "1.19.32", "1.19.34"],
     ["stash", "macos", "4.2.1", "5.0.0"],
@@ -119,7 +119,7 @@ test("undeclared handles report every use at its own resource, managed query and
   assert.notEqual(relayError.origin.line, secondError.origin.line);
 });
 // @feature docs/feature/targets/README.md#诊断
-test("name and group errors do not suppress protocol and platform checks or reset selections", () => {
+test("name and group errors do not suppress proxy option and platform checks or reset selections", () => {
   const secrets = defineSecrets({
     TEST_UUID: {
       value: "11111111-2222-4333-8444-555555555555",
@@ -132,6 +132,7 @@ test("name and group errors do not suppress protocol and platform checks or rese
     server: "192.0.2.1",
     port: 443,
     uuid: secrets.TEST_UUID,
+    packetEncoding: "packetaddr",
   });
   const unsupported = defineProxyGroup({
     id: "test",
@@ -139,7 +140,7 @@ test("name and group errors do not suppress protocol and platform checks or rese
     members: [node],
   });
   const p = defineProfile({
-    target: { engine: "surge", platform: "ios", version: "5.23.0" },
+    target: { engine: "surge", platform: "ios", version: "6.0.0" },
     proxies: [node],
     groups: [unsupported],
     routes: defineRoutes({ when: match.processName("Example"), to: node }),
@@ -149,7 +150,7 @@ test("name and group errors do not suppress protocol and platform checks or rese
   for (const [code, path] of [
     ["NAME_UNSAFE", "proxies.edge.name"],
     ["GROUP_ALGORITHM_UNSUPPORTED", "groups.test.algorithm"],
-    ["PROTOCOL_UNSUPPORTED", "proxies.edge"],
+    ["PROXY_OPTION_UNSUPPORTED", "proxies.edge.packetEncoding"],
     ["CONDITION_UNSUPPORTED", "routes[0].when"],
   ])
     assert.ok(
@@ -159,7 +160,54 @@ test("name and group errors do not suppress protocol and platform checks or rese
   assert.ok(result.selections.some((s) => s.kind === "name" && s.resource === "edge"));
   const explanation = explainProfile(p, {});
   assert.ok(!explanation.ok);
-  assert.ok(explanation.diagnostics.some((d) => d.code === "PROTOCOL_UNSUPPORTED"));
+  assert.ok(explanation.diagnostics.some((d) => d.code === "PROXY_OPTION_UNSUPPORTED"));
+});
+// @feature docs/feature/targets/format/surge.md#vless
+test("Surge rejects VLESS options that its exact targets cannot preserve", () => {
+  const secrets = defineSecrets({
+    TEST_UUID: {
+      value: "11111111-2222-4333-8444-555555555555",
+      validation: "11111111-2222-4333-8444-555555555555",
+    },
+  });
+  const base = {
+    server: "192.0.2.1",
+    port: 443,
+    uuid: secrets.TEST_UUID,
+    utlsFingerprint: "chrome",
+  } as const;
+  const result = make(
+    defineProfile({
+      target: surgeTarget,
+      proxies: [
+        proxy.vless({ ...base, id: "tls", tls: { serverName: "tls.example.com" } }),
+        proxy.vless({
+          ...base,
+          id: "reality",
+          tls: { serverName: "reality.example.com", skipCertVerify: true },
+          reality: {
+            publicKey: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            shortId: "",
+          },
+          transport: { type: "ws", path: "/" },
+        }),
+      ],
+      groups: [],
+      routes: [],
+      fallback: outbound.direct,
+    }),
+    secrets,
+  );
+  assert.deepEqual(
+    new Set(
+      result.diagnostics.filter((d) => d.code === "PROXY_OPTION_UNSUPPORTED").map((d) => d.path),
+    ),
+    new Set([
+      "proxies.tls.utlsFingerprint",
+      "proxies.reality.tls.skipCertVerify",
+      "proxies.reality.transport",
+    ]),
+  );
 });
 // @feature docs/feature/targets/README.md#诊断
 test("same-code errors at independent paths survive diagnostic merging", () => {

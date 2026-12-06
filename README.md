@@ -62,7 +62,7 @@ const sharedCases = (exits: { ai: Exit }) => [
 ];
 
 const laptop = defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
   proxies: [edge],
   groups: [ai],
   routes: sharedRoutes({ ai }),

@@ -15,7 +15,7 @@ import {
   type Assumptions,
 } from "proxylang";
 import { combine, type Truth } from "../../src/routing/evaluate.js";
-const surgeTarget = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+const surgeTarget = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
 const make = (when: Condition, target: Target = surgeTarget) => {
   const common = {
     proxies: [],

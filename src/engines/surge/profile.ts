@@ -88,7 +88,6 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
   const edges = new Map(resources.map((r) => [r.id, [] as string[]]));
   const proxyIds = new Set([...p.nodes, ...tunnels].map((n) => n.id));
   for (const node of p.nodes) {
-    if (node.type === "vless") error("PROTOCOL_UNSUPPORTED", `proxies.${node.id}`);
     // Option validation is shared across Surge platforms; the profile target is checked above.
     validateProxyOptions(node, { id: "profile", engine: "surge" }, diagnostics);
     if (node.via) {

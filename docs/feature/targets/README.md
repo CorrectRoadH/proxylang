@@ -6,8 +6,8 @@
 
 | 引擎 | 平台 | 版本 | 模式 | 产物 |
 | --- | --- | --- | --- | --- |
-| `surge` | `ios` | `5.23.0` | 完整配置 | `.conf` |
-| `surge` | `macos` | `6.11.0` | 完整配置 | `.conf` |
+| `surge` | `ios` | `6.0.0` | 完整配置 | `.conf` |
+| `surge` | `macos` | `6.12.0` | 完整配置 | `.conf` |
 | `sing-box` | `macos`、`linux` | `1.14.4` | `standalone` 或 `fragment` | `.json` |
 | `mihomo` | `macos`、`linux` | `1.19.34` | `standalone` 或 `fragment` | `.yaml` |
 | `stash` | `macos` | `5.0.0` | 只有 `fragment` | `.yaml` |
@@ -24,7 +24,7 @@
 
 | 能力 | Surge | sing-box | Mihomo | Stash |
 | --- | --- | --- | --- | --- |
-| 协议 | http、trojan、anytls、hysteria2、shadowsocks、vmess | 再加 vless 与扩展选项 | 再加 vless | 再加 TCP-only vless |
+| 协议 | http、trojan、anytls、hysteria2、shadowsocks、vmess、vless | 同列协议，VLESS 扩展见输出页 | 同列协议，VLESS 为 TCP-only | 同列协议，VLESS 为 TCP-only |
 | 分组算法 | select、Smart | select、urltest | select、urltest | select |
 | `group.auto()` | Smart | urltest | urltest | 不支持 |
 | 分组成员中的隧道 | select 与 Smart 可以包含 Surge 隧道 | standalone 的 select 可以包含 Tailscale endpoint | 无隧道 | 无隧道 |

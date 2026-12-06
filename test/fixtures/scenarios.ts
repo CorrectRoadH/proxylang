@@ -50,8 +50,8 @@ export type Scenario = {
 };
 export const scenarios: Scenario[] = [];
 for (const [engine, version, platforms, modes] of [
-  ["surge", "6.11.0", ["macos"], ["standalone"]],
-  ["surge", "5.23.0", ["ios"], ["standalone"]],
+  ["surge", "6.12.0", ["macos"], ["standalone"]],
+  ["surge", "6.0.0", ["ios"], ["standalone"]],
   ["sing-box", "1.14.4", ["macos", "linux"], ["standalone", "fragment"]],
   ["mihomo", "1.19.34", ["macos", "linux"], ["standalone", "fragment"]],
   ["stash", "5.0.0", ["macos"], ["fragment"]],
@@ -122,22 +122,44 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
           password: pass,
         }),
       ),
-      ...(["vmess", ...(s.engine !== "surge" ? (["vless"] as const) : [])] as const).flatMap(
-        (type) =>
-          [false, true].map((ws) =>
-            proxy[type]({
-              id: `${type}-${ws ? "ws" : "tcp"}`,
-              server: "192.0.2.15",
-              port: 443,
-              uuid: secret("TEST_UUID"),
-              tls: { serverName: "tls.example.com" },
-              ...(ws
-                ? { transport: { type: "ws" as const, path: "/proxy", host: "ws.example.com" } }
+      ...(["vmess", "vless"] as const).flatMap((type) =>
+        [false, true].map((ws) =>
+          proxy[type]({
+            id: `${type}-${ws ? "ws" : "tcp"}`,
+            server: "192.0.2.15",
+            port: 443,
+            uuid: secret("TEST_UUID"),
+            tls: {
+              serverName: "tls.example.com",
+              ...(s.engine === "surge" && type === "vless" && !ws
+                ? { alpn: ["h2", "http/1.1"], skipCertVerify: false }
                 : {}),
-            }),
-          ),
+            },
+            ...(ws
+              ? { transport: { type: "ws" as const, path: "/proxy", host: "ws.example.com" } }
+              : {}),
+          }),
+        ),
       ),
     ];
+    if (s.engine === "surge") {
+      const reality = proxy.vless({
+        id: "vless-reality",
+        server: "192.0.2.16",
+        port: 443,
+        uuid: secret("TEST_UUID"),
+        tls: { serverName: "reality.example.com", skipCertVerify: false },
+        flow: "xtls-rprx-vision",
+        packetEncoding: "xudp",
+        reality: {
+          publicKey: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          shortId: "1234abcd",
+        },
+        utlsFingerprint: "chrome",
+      });
+      resources.push(reality);
+      routes.push(...defineRoutes({ when: match.port(1100), to: reality }));
+    }
     resources.push(...all);
     all.forEach((node, i) =>
       routes.push(

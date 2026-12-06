@@ -17,7 +17,7 @@ import {
 import { fixtureSecrets } from "../fixtures/scenarios.js";
 const edge = (id = "edge") =>
   proxy.trojan({ id, server: "192.0.2.10", port: 443, password: fixtureSecrets.TEST_PASSWORD });
-const target = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+const target = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
 function fixture() {
   const node = edge();
   return {

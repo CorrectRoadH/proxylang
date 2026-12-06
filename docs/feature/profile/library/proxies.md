@@ -20,7 +20,7 @@
 | `proxy.hysteria2` | `password` 必填 | 可选 `serverName`、`skipCertVerify`、`portHopping`、`portHoppingInterval`；支持 TCP/UDP，不接受 `tcpFastOpen` |
 | `proxy.shadowsocks` | `password` 必填 | `method` 只接受 `aes-128-gcm`、`aes-256-gcm`、`chacha20-ietf-poly1305`；不接受 TLS、WS、插件或 SS2022 |
 | `proxy.vmess` | `uuid` 必填 | AEAD，固定 `alterId: 0` 与 `aes-128-gcm`；可选 `tls`、`transport`；TCP-only |
-| `proxy.vless` | `uuid` 必填 | 可选 `tls`、`transport`；扩展见[sing-box](sing-box.md#vless-扩展)；未显式开启 UDP 编码时为 TCP-only |
+| `proxy.vless` | `uuid` 必填 | 可选 `tls`、`transport`；扩展见 [Surge](../../targets/format/surge.md#vless) 与 [sing-box](sing-box.md#vless-扩展)；Surge 原生使用 XUDP，其它目标按其能力检查 UDP |
 
 UUID 在使用时验证为 8-4-4-4-12 十六进制格式，非法时报 `INVALID_UUID_SECRET`，不回显值。批次缓存不能跳过各使用位置的格式校验。
 

@@ -6,7 +6,9 @@ export function nodeIsTcpOnly(node: ProxyNode, engine: Engine): boolean {
     node.type === "http" ||
     (node.type === "anytls" && engine !== "surge" && engine !== "sing-box") ||
     node.type === "vmess" ||
-    (node.type === "vless" && !(engine === "sing-box" && node.packetEncoding)) ||
+    (node.type === "vless" &&
+      engine !== "surge" &&
+      !(engine === "sing-box" && node.packetEncoding)) ||
     (engine === "surge" && node.type === "shadowsocks" && node.surge?.udpRelay === false)
   );
 }

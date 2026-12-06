@@ -32,9 +32,9 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 人读输出示例（预期输出）：
 
 ```text
-✗ phone  surge ios 5.23.0
+✗ phone  surge ios 6.0.0
   error UNLISTED_EXIT  routes[12].to  group "claude" is not listed in groups  proxy/routes.ts:47:5
-✓ laptop  surge macos 6.11.0  auto: ai→surge-smart, smart→surge-smart
+✓ laptop  surge macos 6.12.0  auto: ai→surge-smart, smart→surge-smart
 ✓ gateway  sing-box linux 1.14.4  auto: ai→urltest; ruleSets: cn-direct→singBox
 cases: 11 passed, 1 failed
   ✗ gateway "AI 服务走 AI 出口": expected ai, got DIRECT at routes[3] proxy/rule/remote.ts:5:3

@@ -57,7 +57,27 @@ export function surgeProxy(
       }
       break;
     case "vless":
-      throw new RenderError("PROTOCOL_UNSUPPORTED");
+      params.push(`username=${uuid(node.uuid, secret)}`);
+      if (node.flow) params.push(`flow=${node.flow}`);
+      if (node.tls) {
+        if (!node.reality) params.push("tls=true");
+        params.push(`sni=${node.tls.serverName}`);
+        if (!node.reality && node.tls.skipCertVerify !== undefined)
+          params.push(`skip-cert-verify=${node.tls.skipCertVerify}`);
+        const alpn = node.tls.alpn;
+        if (alpn) params.push(`alpn=${alpn.length === 1 ? alpn[0] : `"${alpn.join(",")}"`}`);
+      }
+      if (node.reality) {
+        params.push(`reality-public-key=${node.reality.publicKey}`);
+        if (node.reality.shortId) params.push(`reality-short-id=${node.reality.shortId}`);
+        // Preserve the requested Chrome fingerprint when the profile is used on a newer client.
+        if (node.utlsFingerprint === "chrome") params.push("client-fingerprint=chromium-155");
+      }
+      if (node.transport) {
+        params.push("ws=true", `ws-path=${node.transport.path}`);
+        if (node.transport.host) params.push(`ws-headers=Host:${node.transport.host}`);
+      }
+      break;
   }
   if (node.tcpFastOpen !== undefined) params.push(`tfo=${node.tcpFastOpen}`);
   if (node.type === "trojan" || (node.type === "anytls" && node.surge?.udpRelay))

@@ -17,7 +17,7 @@ import {
   ruleSet,
   type RouteCase,
 } from "proxylang";
-const target = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+const target = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
 const profile = (cases: readonly RouteCase[]) =>
   defineProfile({
     target,

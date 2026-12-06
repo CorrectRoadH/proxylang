@@ -21,6 +21,7 @@ export function validateProxyOptions(
   if (
     node.type === "vless" &&
     !singBox &&
+    target.engine !== "surge" &&
     (node.flow !== undefined ||
       node.packetEncoding !== undefined ||
       node.reality !== undefined ||
@@ -59,7 +60,29 @@ export function validateProxyOptions(
     return;
   }
   const name = "serverName" in node ? node.serverName : tls?.serverName;
-  if (name === "off" || tls?.alpn !== undefined) {
+  if (node.type === "vless") {
+    const path = `proxies.${node.id}`;
+    const unsupported = (field: string, message: string) =>
+      diagnostics.push({
+        severity: "error",
+        code: "PROXY_OPTION_UNSUPPORTED",
+        target: target.id,
+        path: `${path}.${field}`,
+        message,
+      });
+
+    if (node.packetEncoding === "packetaddr")
+      unsupported("packetEncoding", "Surge VLESS 仅支持 XUDP");
+    if (node.reality && node.transport)
+      unsupported("transport", "Surge VLESS REALITY 不支持 WebSocket");
+    if (node.reality && tls?.skipCertVerify === true)
+      unsupported("tls.skipCertVerify", "Surge REALITY 由握手验证服务端");
+    if (node.utlsFingerprint && !node.reality)
+      unsupported("utlsFingerprint", "此 Surge 版本仅在 REALITY 使用 Chrome 指纹");
+    if (tls?.alpn && (node.reality || tls.alpn.some((value) => !/^[A-Za-z0-9._/-]+$/.test(value))))
+      unsupported("tls.alpn", "Surge VLESS ALPN 必须能安全编码，且仅适用于普通 TLS");
+  }
+  if (name === "off" || (node.type !== "vless" && tls?.alpn !== undefined)) {
     diagnostics.push({
       severity: "error",
       code: "PROXY_OPTION_UNSUPPORTED",

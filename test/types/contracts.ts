@@ -54,7 +54,7 @@ const routes: Route[] = defineRoutes({
   to: edge,
 });
 const profile: Profile = defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
   proxies: [edge, chained],
   groups: [relay],
   routes,
@@ -118,7 +118,7 @@ const badPlatform: Target = { engine: "stash", platform: "linux", version: "5.0.
 void badPlatform;
 // @ts-expect-error nested target selects the engine-specific extension
 defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
   proxies: [],
   groups: [],
   routes: [],
@@ -176,7 +176,7 @@ import {
 void [compile, render, secret, oldSecrets, mihomo, defineRoute, defineConfig, singbox];
 
 defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
   proxies: [],
   groups: [],
   routes: [],
@@ -201,7 +201,7 @@ defineProxyGroup({
 
 // @feature docs/feature/profile/library/README.md#资源与-profile
 const flattened = defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
   proxies: [[edge]],
   groups: [[relay]],
   routes: [[routes]],
@@ -288,7 +288,7 @@ const surgeDirectGeneral: import("proxylang").SurgeGeneral = {
   "udp-policy-not-supported-behaviour": "DIRECT",
 };
 defineProfile({
-  target: { engine: "surge", platform: "ios", version: "5.23.0" },
+  target: { engine: "surge", platform: "ios", version: "6.0.0" },
   proxies: [],
   groups: [],
   routes: [],

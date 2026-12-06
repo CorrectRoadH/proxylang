@@ -118,7 +118,7 @@ test("defensive dependency checking reports every id on a mixed group/via cycle"
   register(g, "group");
   const result = inspectProfile(
     {
-      target: { engine: "surge", platform: "macos", version: "6.11.0" },
+      target: { engine: "surge", platform: "macos", version: "6.12.0" },
       proxies: [a],
       groups: [g],
       routes: [],

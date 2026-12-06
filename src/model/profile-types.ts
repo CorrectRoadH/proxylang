@@ -24,8 +24,8 @@ export type DeepReadonly<T> = T extends object
   : T;
 export type Fragments<T> = T | readonly Fragments<T>[];
 export type Target =
-  | { readonly engine: "surge"; readonly platform: "ios"; readonly version: "5.23.0" }
-  | { readonly engine: "surge"; readonly platform: "macos"; readonly version: "6.11.0" }
+  | { readonly engine: "surge"; readonly platform: "ios"; readonly version: "6.0.0" }
+  | { readonly engine: "surge"; readonly platform: "macos"; readonly version: "6.12.0" }
   | {
       readonly engine: "sing-box";
       readonly platform: "macos" | "linux";

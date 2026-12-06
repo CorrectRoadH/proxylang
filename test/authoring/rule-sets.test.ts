@@ -91,7 +91,7 @@ test("ruleSet id identity, missing sources, unsupported engines and missing defi
 });
 // @feature docs/feature/profile/library/conditions.md#来源冲突与复用
 test("Surge effective default interval agrees with explicit 86400, while options do not change sources", () => {
-  const t = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+  const t = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
   const a = ruleSet({ id: "one", surge: { url: "https://rules.example.com/list.txt" } });
   const b = ruleSet({
     id: "two",
@@ -159,7 +159,7 @@ test("Mihomo compares behavior and preserves raw URL identity", () => {
       (d) => d.code === "RULESET_SOURCE_CONFLICT",
     ),
   );
-  const surgeTarget = { engine: "surge", platform: "macos", version: "6.11.0" } as const;
+  const surgeTarget = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
   assert.equal(
     check(
       [

@@ -6,7 +6,9 @@ Stash macOS 5.0.0（build 607）只生成 fragment `.yaml`，含 proxies、proxy
 
 原生 name 为 `name ?? id`，成员、dialer-proxy、路由引用一致。名字遵守[通用安全限制](surge.md#名字与引用)，另保留 GLOBAL、PASS、COMPATIBLE、REJECT-DROP（不区分大小写）。
 
-支持 HTTP、Trojan、AnyTLS、Hysteria2、SS、VMess 与 TCP-only VLESS。节点与组顺序保留。Trojan 显式 udp=true、block-quic=off；SS 用 ss/cipher/password、udp=true。VMess 用 uuid、cipher=aes-128-gcm、alterId=0、udp=false，TLS 使用 sni，WS 用 network=ws、ws-opts。Hysteria2 密码字段为 auth，跳跃端口用逗号分隔 ports，hop-interval 为秒数；显式 TLS 参数保持。via 用 dialer-proxy。
+支持 HTTP、Trojan、AnyTLS、Hysteria2、SS、VMess 与 TCP-only VLESS。节点与组顺序保留。Trojan 显式 udp=true、block-quic=off；SS 用 ss/cipher/password、udp=true。显式 `tcpFastOpen` 编码 `tfo`；Trojan、AnyTLS、Hysteria2 及 VMess/VLESS 的显式 `skipCertVerify` 编码 `skip-cert-verify`。
+
+VMess 用 uuid、cipher=aes-128-gcm、alterId=0、udp=false，TLS 使用 sni，WS 用 network=ws、ws-opts。Hysteria2 密码字段为 auth，跳跃端口用逗号分隔 ports，hop-interval 为秒数；显式 TLS 参数保持。via 用 dialer-proxy。
 
 VLESS 输出 `uuid`、`tls`、`sni` 与可选的 WebSocket 传输，固定 `udp=false`。Stash 5.0.0 的 MTProto 与额外的 VLESS/Trojan 传输由宿主使用。 [官方发布说明](https://releases.stash.ws/appcast.xml)
 

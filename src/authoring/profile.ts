@@ -8,7 +8,7 @@ import {
 import { created, frozen, requireKind, parsed } from "./data.js";
 import { kindOf } from "../model/identity.js";
 import { engineOptionsSchema } from "../model/schema.js";
-import { hostSchema, managedSchema } from "../model/surge-schema.js";
+import { hostSchema, managedSchema, realIpPatternSchema } from "../model/surge-schema.js";
 import { dnsRulesSchema } from "../model/dns.js";
 import { validateSurgeGeneral, type SurgeGeneral, type SurgeHost } from "../model/surge-schema.js";
 import type {
@@ -43,6 +43,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     "singBox",
     "mihomo",
     "dns",
+    "realIp",
     "cases",
   ]);
   exactDefinition(input.target, ["engine", "platform", "version"]);
@@ -119,6 +120,28 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
       if (typeof item.name !== "string" || !item.name) fail("INVALID_FIELD");
       requireKind(item.expect, ["node", "group", "tunnel", "endpoint", "builtin"]);
     }
+  function flattenStrings(fragments: unknown): string[] {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    function visit(value: unknown): void {
+      if (--remaining < 0) fail("DEFINITION_OUTPUT_BUDGET_EXCEEDED");
+      if (Array.isArray(value)) {
+        for (const item of value) visit(item);
+      } else {
+        if (typeof value !== "string" || !realIpPatternSchema.safeParse(value).success)
+          throw new ProfileDefinitionError("INVALID_FIELD", ["realIp"]);
+        const key = value.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(value);
+          if (result.length > 1000) throw new ProfileDefinitionError("INVALID_FIELD", ["realIp"]);
+        }
+      }
+    }
+    visit(fragments);
+    return result;
+  }
+  const realIp = input.realIp === undefined ? [] : flattenStrings(input.realIp);
   const dns = input.dns === undefined ? [] : flatten<ProfileDnsRule>(input.dns);
   if (dns) {
     const checked = dnsRulesSchema.safeParse(dns);
@@ -185,8 +208,14 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
         ]);
     }
   }
+  if (realIp.length && surge?.general?.["always-real-ip"] !== undefined)
+    throw new ProfileDefinitionError("REAL_IP_CONFLICT", [
+      "realIp",
+      "surge.general.always-real-ip",
+    ]);
   const {
     dns: _dns,
+    realIp: _realIp,
     surge: _surge,
     proxies: _proxies,
     groups: _groups,
@@ -197,6 +226,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     {
       ...rest,
       dns,
+      realIp,
       cases: cases.map((item) => (kindOf(item) === "case" ? item : created(item, "case"))),
       proxies,
       groups,

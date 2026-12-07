@@ -102,7 +102,7 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
         group.intervalSeconds !== undefined ||
         group.timeoutSeconds !== undefined)
     )
-      error("GROUP_OPTION_UNSUPPORTED");
+      error("GROUP_OPTION_UNSUPPORTED", `groups.${group.id}.surge`);
     for (const [i, member] of group.members.entries()) {
       checkPolicy(member, `groups.${group.id}.members[${i}]`);
       if (group.type === "smart" && (!("ref" in member) || !proxyIds.has(member.ref)))

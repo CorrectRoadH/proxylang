@@ -13,6 +13,7 @@ export function clashProxy(
     server: node.server,
     port: node.port,
     ...(node.via ? { "dialer-proxy": name(node.via) } : {}),
+    ...(node.tcpFastOpen !== undefined ? { tfo: node.tcpFastOpen } : {}),
     "block-quic": "off",
   };
   switch (node.type) {
@@ -32,6 +33,7 @@ export function clashProxy(
     case "anytls":
       result.password = secret(node.password);
       if (node.serverName) result.sni = node.serverName;
+      if (node.skipCertVerify !== undefined) result["skip-cert-verify"] = node.skipCertVerify;
       if (node.type === "trojan") result.udp = true;
       break;
     case "shadowsocks":
@@ -48,6 +50,8 @@ export function clashProxy(
       if (node.tls) {
         result.sni = node.tls.serverName;
         if (node.tls.alpn) result.alpn = [...node.tls.alpn];
+        if (node.tls.skipCertVerify !== undefined)
+          result["skip-cert-verify"] = node.tls.skipCertVerify;
       }
       if (node.transport) {
         result.network = "ws";

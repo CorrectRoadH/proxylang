@@ -34,7 +34,7 @@ Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样�
 
 ## DNS 与隧道
 
-通用 DNS 条目在 Host 段中位于原生 hosts 前，DoH 路径和端口保持。隧道生成 Proxy 行及对应 Tailscale/WireGuard section，字段与格式限制见[Surge 编写 API](../../profile/library/surge.md)。
+通用 DNS 条目在 Host 段中位于原生 hosts 前，DoH 路径和端口保持。非空 `realIp` 编码为 `[General]` 中的 `always-real-ip`。隧道生成 Proxy 行及对应 Tailscale/WireGuard section，字段与格式限制见[Surge 编写 API](../../profile/library/surge.md)。
 
 密码、密钥等值只进入构建产物；参数中不能安全表达的逗号、控制字符或分隔符必须拒绝，不能截断、改写或插入原生行。
 

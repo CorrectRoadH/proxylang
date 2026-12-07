@@ -98,3 +98,13 @@ sing-box standalone 也接受 `TailscaleDnsOptions`，形状为 `{ endpoint: Sin
 Surge 将 `dns` 放在原生 hosts 前，合并后最多 2000 项。跨入口出现忽略大小写后相同的 pattern 报 `DNS_HOSTS_CONFLICT`，路径指向 `dns[i]` 与 `surge.hosts[j]`，即使内容相同也拒绝。不同原生 glob 保留客户端顺序语义。
 
 sing-box 只在 standalone 支持非空 DNS 规则；Mihomo、Stash 不支持。空列表等价于未配置。编码与引导解析分别见各[目标输出页](../../targets/README.md#编码规则)。
+
+## 真实 IP 域名
+
+`Profile.realIp` 接受 `Fragments<string>`，声明必须返回真实 IP、不得分配 Fake-IP 的域名模式。空列表等价于未配置。
+
+每项为 1–253 字符的域名模式，只接受字母、数字、`*`、`?`、`.`、`_` 与 `-`，拒绝空白、逗号与控制字符。片段按顺序展开，按小写保序去重，最多保留 1000 项；非法项或超限报 `INVALID_FIELD`。
+
+Surge 将非空 `realIp` 编码为 `[General]` 中的 `always-real-ip`。若同一 Surge Profile 同时声明非空 `realIp` 与 `surge.general["always-real-ip"]`，报 `REAL_IP_CONFLICT`。
+
+sing-box 与 Mihomo 的 `standalone` 模式不启用 Fake-IP，真实 IP 约束天然满足。`fragment` 模式（sing-box、Mihomo、Stash）由宿主控制 DNS，声明非空 `realIp` 报 `DNS_UNSUPPORTED`。

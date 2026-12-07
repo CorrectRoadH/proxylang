@@ -15,7 +15,7 @@
 | 构造器 | 认证字段 | 其它字段与约束 |
 | --- | --- | --- |
 | `proxy.socks5` | `password` 必填、`username` 可选 | 支持 `via`；sing-box 生成 socks 出站，其他目标生成 socks5 |
-| `proxy.http` | `password` 必填、`username` 可选，均为秘密引用 | TCP-only；不接受 TLS 或 Surge UDP 选项 |
+| `proxy.http` | `password` 必填、`username` 可选，均为秘密引用 | TCP-only；可选 `surge: { testUrl }` 指定 Surge 测试地址；不接受 TLS 或 Surge UDP 选项 |
 | `proxy.trojan`、`proxy.anytls` | `password` 必填 | 可选 `serverName`、`skipCertVerify`；默认校验证书 |
 | `proxy.hysteria2` | `password` 必填 | 可选 `serverName`、`skipCertVerify`、`portHopping`、`portHoppingInterval`；支持 TCP/UDP，不接受 `tcpFastOpen` |
 | `proxy.shadowsocks` | `password` 必填 | `method` 只接受 `aes-128-gcm`、`aes-256-gcm`、`chacha20-ietf-poly1305`；不接受 TLS、WS、插件或 SS2022 |
@@ -32,11 +32,11 @@ UUID 在使用时验证为 8-4-4-4-12 十六进制格式，非法时报 `INVALID
 
 ## 目标选项与 UDP
 
-普通协议节点可声明 `tcpFastOpen?: boolean`。Surge 支持；sing-box 编码 `tcp_fast_open`，但 AnyTLS 不接受 true。其它目标遇到显式值（包括 false）拒绝。Trojan/AnyTLS 的 `skipCertVerify` 与 VMess/VLESS 的同名 TLS 字段按目标能力编码，不可丢弃。
+普通协议节点可声明 `tcpFastOpen?: boolean`。Surge、Mihomo 与 Stash 编码 `tfo`；sing-box 编码 `tcp_fast_open`，但 AnyTLS 不接受 true。Trojan/AnyTLS/Hysteria2 的 `skipCertVerify` 与 VMess/VLESS 的同名 TLS 字段按目标能力编码（Surge/Mihomo/Stash 用 `skip-cert-verify`，sing-box 用 `insecure`），不可丢弃。
 
-`surge?: { udpRelay?: boolean; blockQuic?: "auto" | "on" | "off" }` 是明确的目标选项。HTTP 拒绝；SS 可用 udpRelay true/false，Trojan/AnyTLS 仅接受 true；VMess 只接受 blockQuic。SS 默认开启 UDP、`block-quic=off`；显式 udpRelay false 使该路径 TCP-only。blockQuic auto/on 不等于禁用全部 UDP。
+`surge?: { udpRelay?: boolean; blockQuic?: "auto" | "on" | "off" }` 是影响流量的目标选项。HTTP 不接受这两项；SS 可用 `udpRelay` true/false，Trojan/AnyTLS 仅接受 true；VMess 只接受 `blockQuic`。SS 默认开启 UDP、`block-quic=off`；显式 `udpRelay: false` 使该路径 TCP-only。`blockQuic` 的 auto/on 不等于禁用全部 UDP。
 
-sing-box 接受 Trojan/AnyTLS/SS 的 `surge.udpRelay: true`，因为与该目标的既有 UDP 能力相同；其余 Surge 专属参数拒绝。AnyTLS 在 Surge 与 sing-box 支持 UDP，其它目标保持能力目录的限制。
+`proxy.http` 的 `surge?: { testUrl: string }` 只控制 Surge 的可用性测试地址，不影响协议或流量语义，在非 Surge 目标上按目标忽略。sing-box 接受 Trojan/AnyTLS/SS 的 `surge.udpRelay: true`，Mihomo 与 Stash 接受 Trojan/SS 的 `surge.udpRelay: true`，因为与这些目标的既有 UDP 能力相同；其余影响流量的 Surge 专属参数在非 Surge 目标上拒绝。AnyTLS 在 Surge 与 sing-box 支持 UDP，其它目标保持能力目录的限制。
 
 TCP-only 沿全部可选成员及 `via` 路径传播；非 TCP 限定路由和 fallback 指向这种路径时报 `TCP_ONLY_EXIT`，显式拒绝策略的例外见 [Surge](surge.md#不支持-udp-的出口) 与 [sing-box](sing-box.md)。编码支持不证明远端节点或 QUIC 可连通。
 

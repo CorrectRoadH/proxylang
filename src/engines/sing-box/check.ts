@@ -13,6 +13,7 @@ export function engineChecks(model: NormalizedProfile): EngineChecks {
     },
     profile(error) {
       if (model.dns?.length && t.mode !== "standalone") error("DNS_MODE_UNSUPPORTED", "dns");
+      if (model.realIp?.length && t.mode !== "standalone") error("DNS_MODE_UNSUPPORTED", "realIp");
       if (model.cacheFile !== undefined && t.mode !== "standalone")
         error("PROGRAM_OPTION_UNSUPPORTED", "singBox.cacheFile");
       if (model.tun) {

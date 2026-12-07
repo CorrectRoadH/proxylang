@@ -36,7 +36,7 @@ General 片段在每次 defineProfile 内按对象身份缓存校验，每次出
 
 | 导出 | 签名 | 说明 |
 | --- | --- | --- |
-| `defineProfile` | `(input: ProfileDefinition) => Profile` | 校验字段集合、展开片段并冻结。返回的 Profile 中，`proxies`、`groups`、`routes`、`dns`、`cases` 是展开后按顺序排列的只读数组，元素是原来的 SDK 对象，可以直接用于使用方自己的测试。`target` 的类型是支持目标的字面量联合，决定可以写哪个引擎专属字段 |
+| `defineProfile` | `(input: ProfileDefinition) => Profile` | 校验字段集合、展开片段并冻结。返回的 Profile 中，`proxies`、`groups`、`routes`、`dns`、`realIp`、`cases` 是展开后按顺序排列的只读数组，元素保持原 SDK 对象身份。`target` 的字面量联合决定可写的引擎专属字段 |
 | `defineProxyGroup` | `(input: { id, name, algorithm, members, surge? }) => ProxyGroup` | `members` 展开后不能为空；`surge` 分支见下文 |
 | `defineRoutes` | `(input: { when: Fragments<Condition>, to: Exit }) => Route[]` | `when` 中的每个条件生成一条路由，顺序不变 |
 | `proxy.http` `proxy.trojan` `proxy.anytls` `proxy.hysteria2` `proxy.shadowsocks` `proxy.vmess` `proxy.vless` | `(options) => ProxyNode` | 协议字段见[节点](proxies.md) |
@@ -49,7 +49,7 @@ General 片段在每次 defineProfile 内按对象身份缓存校验，每次出
 | `defineSecrets` | 见[秘密](#秘密) | |
 | `dnsRule` | 见 [DNS 规则](conditions.md#dns-规则) | 按域名指定 IP、DoH 或 Tailscale DNS |
 
-`ProfileDefinition` 的字段：`target`、`proxies`、`groups`、`routes`、`fallback`，可选的 `dns`、`cases`，以及与目标引擎对应的 `surge`、`singBox` 或 `mihomo`（Stash 没有专属字段）。`cases` 的结构见[路由案例 API](../../routing-cases/library.md#routecase)。
+`ProfileDefinition` 的字段：`target`、`proxies`、`groups`、`routes`、`fallback`，可选的 `dns`、`realIp`、`cases`，以及与目标引擎对应的 `surge`、`singBox` 或 `mihomo`（Stash 没有专属字段）。`cases` 的结构见[路由案例 API](../../routing-cases/library.md#routecase)。
 
 ## 秘密
 
@@ -96,7 +96,7 @@ const residential = proxy.http({
 | `surge.fallback()` | 顺序故障转移 | Surge 按声明顺序选择可用成员 |
 | `surge.smart()` | Surge Smart | 只用于 Surge 目标，成员只能是普通节点或 Surge 隧道，不能是分组或内置出口 |
 
-Surge 的 select、smart、fallback 组支持 `hidden` 和 `category`。select 与 fallback 还支持 `url`、`intervalSeconds`、`timeoutSeconds`，设置时间参数时须提供 URL。
+Surge 的 `select`、`surge.smart()`、`group.auto()` 与 `surge.fallback()` 支持 `hidden` 和 `category`。`select` 与 `surge.fallback()` 还支持 `url`、`intervalSeconds`、`timeoutSeconds`，设置时间参数时须提供 URL。合法的分组 `surge` 展示与测试分支在非 Surge 目标上按目标忽略。
 
 `group.auto()` 的具体选择写进 check 结果的 `selections`。urltest 的 intervalSeconds 是 1–86400 整数，toleranceMs 是 0–60000 整数。默认测速参数与 Smart 成员约束见[目标与原生输出](../../targets/README.md)。
 
@@ -168,3 +168,4 @@ defineRoutes({ when: cnDirect, to: outbound.direct });
 | `PROFILE_EXTENSION_UNSUPPORTED` | 专属字段与目标引擎不符 |
 | `EMPTY_FRAGMENT` | `members`、`all`、`any` 展开后为空 |
 | `INVALID_RESOURCE` | 资源字段收到的对象不是 SDK 构造器创建的 |
+| `REAL_IP_CONFLICT` | Profile 同时声明了非空 `realIp` 与 `surge.general["always-real-ip"]` |

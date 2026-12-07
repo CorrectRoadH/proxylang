@@ -44,7 +44,7 @@ export const laptop = defineProfile({
 
 ## 规则
 
-- **片段**：`proxies`、`groups`、`routes`、`dns`、`cases` 以及 `surge.general`、`surge.hosts` 都接受任意嵌套的数组，按书写顺序展开。共享与组合靠 TypeScript 的 `import`、函数和数组完成（[t-2](../../taste.md#t-2)）。
+- **片段**：`proxies`、`groups`、`routes`、`dns`、`realIp`、`cases` 以及 `surge.general`、`surge.hosts` 都接受任意嵌套的数组，按书写顺序展开。共享与组合靠 TypeScript 的 `import`、函数和数组完成（[t-2](../../taste.md#t-2)）。
 - **对象引用**：路由的 `to`、分组的 `members`、节点的 `via`、`fallback` 和案例的 `expect`，只接受资源对象或内置出口 `outbound.*`。被引用的资源必须列在这份 Profile 的 `proxies` 或 `groups` 中，否则报 `UNLISTED_EXIT`。列表决定资源在原生配置中的顺序。
 - **id 与名字**：每个资源有 `id`，在 Profile 内唯一，用于诊断、案例结果和原生配置中的内部引用；`name` 设置在客户端里显示的名字，省略时显示 id（[t-9](../../taste.md#t-9)）。
 - **顺序**：路由按展开后的顺序生成，首条命中决定出口（[t-4](../../taste.md#t-4)）。

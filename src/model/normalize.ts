@@ -130,6 +130,7 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
                 typeof server === "string" ? server : { ...server, endpoint: server.endpoint.id },
             })),
           }),
+      ...(profile.realIp?.length ? { realIp: profile.realIp } : {}),
       ...extension,
     }),
   ) as NormalizedProfile;

@@ -23,6 +23,11 @@ const domain = z
     /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/,
   );
 const hostPattern = safe.refine((v) => /^[a-zA-Z0-9*?._-]+$/.test(v));
+export const realIpPatternSchema = z
+  .string()
+  .min(1)
+  .max(253)
+  .regex(/^[a-zA-Z0-9*?._-]+$/);
 const ip = safe.refine((v) => isIP(v) !== 0 && !v.includes("%"));
 const cidr = (version?: 4 | 6) =>
   safe.refine((v) => {

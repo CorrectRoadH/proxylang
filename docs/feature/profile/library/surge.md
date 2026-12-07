@@ -50,7 +50,11 @@ select 和 Smart 都可包含 Surge 隧道；Smart 不能包含分组或内置�
 
 ## 分组测试参数
 
-`defineProxyGroup` 的 `surge` 分支为 select 分组设置可用性测试：`url` 是 HTTP(S) 测试地址，`intervalSeconds` 与 `timeoutSeconds` 是正整数秒，分别编码为该分组的 `url`、`interval`、`timeout` 参数，取值范围沿用现行实现。省略 `surge` 分支时不输出这些参数。
+`defineProxyGroup` 的 `surge` 分支声明 Surge 的展示与可用性测试参数：`hidden` 与 `category` 用于 `select`、`surge.smart()`、`group.auto()` 与 `surge.fallback()`；`url`、`intervalSeconds` 与 `timeoutSeconds` 仅用于 `select` 与 `surge.fallback()`，设置时间参数须提供 URL。
+
+`url` 是 HTTP(S) 测试地址，`intervalSeconds` 与 `timeoutSeconds` 是正整数秒，分别编码为 Surge 分组的 `url`、`interval`、`timeout` 参数，取值范围沿用现行实现。省略 `surge` 分支时不输出这些参数。
+
+对不支持测试参数的算法（如 `surge.smart()`、`group.auto()`）声明 `url`、间隔或超时，或对 `group.urltest()` 声明任意 `surge` 分支，均报 `GROUP_OPTION_UNSUPPORTED`。合法的分组 `surge` 分支随共享分组进入非 Surge 目标时按目标忽略，不影响流量路由。
 
 ## 不支持 UDP 的出口
 

@@ -16,6 +16,7 @@ export function engineChecks(model: NormalizedProfile): EngineChecks {
     profile(error) {
       if (t.mode !== "fragment") error("MODE_UNSUPPORTED", "mode");
       if (model.dns?.length) error("DNS_MODE_UNSUPPORTED", "dns");
+      if (model.realIp?.length) error("DNS_MODE_UNSUPPORTED", "realIp");
       if (
         model.domainMatching !== undefined ||
         model.serverAliases !== undefined ||

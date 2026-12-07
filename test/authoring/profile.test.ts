@@ -269,9 +269,11 @@ test("case expect preserves registered object identity and reports unlisted obje
 });
 
 // @feature docs/feature/profile/library/surge.md#分组测试参数
-test("select availability tests are a strict Surge group branch, checked against the target and concrete algorithm", () => {
+test("Surge group display and test hints validate algorithm compatibility and are ignored on non-Surge targets", () => {
   const n = edge();
   const options = {
+    hidden: true,
+    category: "ops",
     url: "https://test.example.com/probe",
     intervalSeconds: 300,
     timeoutSeconds: 10,
@@ -282,8 +284,15 @@ test("select availability tests are a strict Surge group branch, checked against
     members: [n],
     surge: options,
   });
+  const autoHidden = defineProxyGroup({
+    id: "auto-hidden",
+    algorithm: group.auto(),
+    members: [n],
+    surge: { hidden: true, category: "ops" },
+  });
   const base = { proxies: [n], groups: [tested], routes: [], fallback: n };
   assert.equal(check({ ...base, target }).ok, true);
+  assert.equal(check({ ...base, target, groups: [tested, autoHidden] }).ok, true);
   for (const t of [
     { engine: "sing-box", platform: "linux", version: "1.14.4" },
     { engine: "mihomo", platform: "linux", version: "1.19.34" },
@@ -293,8 +302,9 @@ test("select availability tests are a strict Surge group branch, checked against
       ...base,
       target: t,
       ...(t.engine === "sing-box" ? { singBox: { mode: "fragment" } } : {}),
+      groups: t.engine === "stash" ? [tested] : [tested, autoHidden],
     } as never);
-    assert.ok(codes(result).includes("GROUP_OPTION_UNSUPPORTED"));
+    assert.equal(result.ok, true);
   }
   for (const algorithm of [surge.smart(), group.auto()])
     assert.ok(
@@ -308,6 +318,29 @@ test("select availability tests are a strict Surge group branch, checked against
         }),
       ).includes("GROUP_OPTION_UNSUPPORTED"),
     );
+  assert.ok(
+    codes(
+      check({
+        ...base,
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        singBox: { mode: "fragment" },
+        groups: [
+          defineProxyGroup({
+            id: "auto-tested",
+            algorithm: group.auto(),
+            members: [n],
+            surge: options,
+          }),
+          defineProxyGroup({
+            id: "urltest-hidden",
+            algorithm: group.urltest({ url: "https://test.example.com/probe" }),
+            members: [n],
+            surge: { hidden: true },
+          }),
+        ],
+      } as never),
+    ).includes("GROUP_OPTION_UNSUPPORTED"),
+  );
   for (const patch of [
     { intervalSeconds: 0 },
     { timeoutSeconds: 3601 },
@@ -335,6 +368,229 @@ test("select availability tests are a strict Surge group branch, checked against
   );
 });
 
+// @feature docs/feature/profile/library/proxies.md#目标选项与-udp
+test("HTTP Surge testUrl is ignored on non-Surge targets while traffic-affecting Surge proxy options remain errors", () => {
+  const httpNode = proxy.http({
+    id: "http-tested",
+    server: "198.51.100.10",
+    port: 3128,
+    password: fixtureSecrets.TEST_PASSWORD,
+    surge: { testUrl: "https://www.gstatic.com/generate_204" },
+  });
+  const tcpRoute = defineRoutes({ when: match.network("tcp"), to: httpNode });
+  const fallback = edge();
+  for (const [t, ext] of [
+    [target, {}],
+    [
+      { engine: "sing-box", platform: "linux", version: "1.14.4" },
+      { singBox: { mode: "fragment" } },
+    ],
+    [{ engine: "mihomo", platform: "linux", version: "1.19.34" }, {}],
+    [{ engine: "stash", platform: "macos", version: "5.0.0" }, {}],
+  ] as const) {
+    assert.equal(
+      check({
+        target: t,
+        proxies: [httpNode, fallback],
+        groups: [],
+        routes: tcpRoute,
+        fallback,
+        ...ext,
+      } as never).ok,
+      true,
+    );
+  }
+  const ssTcpOnly = proxy.shadowsocks({
+    id: "ss-tcp",
+    server: "198.51.100.11",
+    port: 8388,
+    method: "aes-256-gcm",
+    password: fixtureSecrets.TEST_PASSWORD,
+    surge: { udpRelay: false },
+  });
+  assert.ok(
+    codes(
+      check({
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        singBox: { mode: "fragment" },
+        proxies: [ssTcpOnly, fallback],
+        groups: [],
+        routes: defineRoutes({ when: match.network("tcp"), to: ssTcpOnly }),
+        fallback,
+      } as never),
+    ).includes("PROXY_OPTION_UNSUPPORTED"),
+  );
+  const portableTrojan = proxy.trojan({
+    id: "portable-trojan",
+    server: "198.51.100.12",
+    port: 443,
+    password: fixtureSecrets.TEST_PASSWORD,
+    serverName: "edge.example.com",
+    skipCertVerify: true,
+    tcpFastOpen: true,
+    surge: { udpRelay: true },
+  });
+  for (const [t, ext] of [
+    [target, {}],
+    [
+      { engine: "sing-box", platform: "linux", version: "1.14.4" },
+      { singBox: { mode: "fragment" } },
+    ],
+    [{ engine: "mihomo", platform: "linux", version: "1.19.34" }, {}],
+    [{ engine: "stash", platform: "macos", version: "5.0.0" }, {}],
+  ] as const) {
+    assert.equal(
+      check({
+        target: t,
+        proxies: [portableTrojan],
+        groups: [],
+        routes: [],
+        fallback: portableTrojan,
+        ...ext,
+      } as never).ok,
+      true,
+    );
+  }
+  const anytlsUdp = proxy.anytls({
+    id: "anytls-udp",
+    server: "198.51.100.13",
+    port: 443,
+    password: fixtureSecrets.TEST_PASSWORD,
+    surge: { udpRelay: true },
+  });
+  for (const t of [
+    { engine: "mihomo", platform: "linux", version: "1.19.34" },
+    { engine: "stash", platform: "macos", version: "5.0.0" },
+  ] as const) {
+    assert.ok(
+      codes(
+        check({
+          target: t,
+          proxies: [anytlsUdp, fallback],
+          groups: [],
+          routes: defineRoutes({ when: match.network("tcp"), to: anytlsUdp }),
+          fallback,
+        } as never),
+      ).includes("PROXY_OPTION_UNSUPPORTED"),
+    );
+  }
+});
+
+// @feature docs/feature/profile/library/conditions.md#真实-ip-域名
+test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks standalone vs fragment modes", async () => {
+  const { runBuild } = await import("proxylang");
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const input = fixture();
+  const profile = defineProfile({
+    ...input,
+    realIp: [
+      ["*.local", "350124.xyz"],
+      ["*.350124.xyz", "350124.XYZ", "stun.*"],
+    ],
+  });
+  assert.deepEqual(profile.realIp, ["*.local", "350124.xyz", "*.350124.xyz", "stun.*"]);
+  assert.ok(Object.isFrozen(profile.realIp));
+  assert.deepEqual(defineProfile(input).realIp, []);
+
+  // Conflict with surge.general["always-real-ip"] when realIp is non-empty
+  throws(
+    () =>
+      defineProfile({
+        ...input,
+        realIp: ["350124.xyz"],
+        surge: { general: { "always-real-ip": ["*.local"] } },
+      }),
+    "REAL_IP_CONFLICT",
+  );
+  // Empty realIp does not conflict with legacy surge.general["always-real-ip"]
+  assert.equal(
+    check({
+      ...input,
+      realIp: [],
+      surge: { general: { "always-real-ip": ["*.local"] } },
+    }).ok,
+    true,
+  );
+
+  // Invalid patterns rejected
+  for (const bad of ["", "a, b", "foo bar", "a".repeat(254), 42])
+    throws(() => defineProfile({ ...input, realIp: [bad as never] }), "INVALID_FIELD");
+
+  // Surge renders always-real-ip in [General] even without surge.general, and group.auto() renders hidden/category
+  const autoHidden = defineProxyGroup({
+    id: "auto-hidden",
+    name: "Auto Hidden",
+    algorithm: group.auto(),
+    members: [input.proxies[0]!],
+    surge: { hidden: true, category: "ops" },
+  });
+  const surgeWithAuto = defineProfile({
+    ...input,
+    groups: [autoHidden],
+    realIp: [
+      ["*.local", "350124.xyz"],
+      ["*.350124.xyz", "350124.XYZ", "stun.*"],
+    ],
+  });
+  const dir = mkdtempSync(path.join(tmpdir(), "proxylang-realip-"));
+  try {
+    const built = await runBuild(
+      defineBuild({ outDir: dir, profiles: { surge: surgeWithAuto }, secrets: fixtureSecrets }),
+      { validation: true },
+    );
+    assert.equal(built.published, true);
+    const content = readFileSync(path.join(built.active!, "surge.conf"), "utf8");
+    assert.match(content, /^always-real-ip = \*\.local, 350124\.xyz, \*\.350124\.xyz, stun\.\*$/m);
+    assert.match(content, /^Auto Hidden = smart, edge, hidden=true, category=ops$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // Standalone sing-box & Mihomo accept realIp; fragment modes reject non-empty realIp with DNS_UNSUPPORTED
+  const n = edge();
+  const common = {
+    proxies: [n],
+    groups: [],
+    routes: [],
+    fallback: n,
+    realIp: ["350124.xyz", "*.350124.xyz"],
+  };
+  assert.equal(
+    check({
+      ...common,
+      target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+      singBox: { mode: "standalone", listener: { port: 7890, resolver: "1.1.1.1" } },
+    } as never).ok,
+    true,
+  );
+  assert.equal(
+    check({
+      ...common,
+      target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+      mihomo: { mode: "standalone", listener: { port: 7890, resolver: "1.1.1.1" } },
+    } as never).ok,
+    true,
+  );
+  for (const [t, ext] of [
+    [
+      { engine: "sing-box", platform: "linux", version: "1.14.4" },
+      { singBox: { mode: "fragment" } },
+    ],
+    [{ engine: "mihomo", platform: "linux", version: "1.19.34" }, { mihomo: { mode: "fragment" } }],
+    [{ engine: "stash", platform: "macos", version: "5.0.0" }, {}],
+  ] as const) {
+    const failed = check({ ...common, target: t, ...ext } as never);
+    assert.ok(
+      failed.profiles[0]!.diagnostics.some(
+        (d) => d.code === "DNS_UNSUPPORTED" && d.path === "realIp",
+      ),
+    );
+    assert.equal(check({ ...common, realIp: [], target: t, ...ext } as never).ok, true);
+  }
+});
+
 // @feature docs/feature/profile/library/README.md#资源与-profile
 test("all flattened Profile lists are readonly arrays and SDK-created elements retain identity", async () => {
   const { dnsRule } = await import("proxylang");
@@ -343,15 +599,30 @@ test("all flattened Profile lists are readonly arrays and SDK-created elements r
   const profile = defineProfile({
     ...input,
     dns: [[rule]],
+    realIp: [["*.local"], "350124.xyz"],
     cases: [[{ name: "example", request: {}, expect: input.proxies[0]! }]],
   });
   assert.equal(profile.dns[0], rule);
+  assert.deepEqual(profile.realIp, ["*.local", "350124.xyz"]);
   assert.equal(profile.routes[0], input.routes[0]);
-  for (const array of [profile.proxies, profile.groups, profile.routes, profile.dns, profile.cases])
+  for (const array of [
+    profile.proxies,
+    profile.groups,
+    profile.routes,
+    profile.dns,
+    profile.realIp,
+    profile.cases,
+  ])
     assert.ok(Array.isArray(array) && Object.isFrozen(array));
-  const reused = defineProfile({ ...input, dns: profile.dns, cases: profile.cases });
+  const reused = defineProfile({
+    ...input,
+    dns: profile.dns,
+    realIp: profile.realIp,
+    cases: profile.cases,
+  });
   assert.equal(reused.cases[0], profile.cases[0]);
   const empty = defineProfile(input);
   assert.deepEqual(empty.dns, []);
+  assert.deepEqual(empty.realIp, []);
   assert.deepEqual(empty.cases, []);
 });

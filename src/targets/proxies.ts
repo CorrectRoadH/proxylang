@@ -37,18 +37,20 @@ export function validateProxyOptions(
   if (target.engine !== "surge") {
     const surgeOptions = "surge" in node ? node.surge : undefined;
     const supportedUdpDeclaration =
-      singBox &&
       surgeOptions !== undefined &&
-      ["trojan", "anytls", "shadowsocks"].includes(node.type) &&
       Object.keys(surgeOptions).length === 1 &&
       "udpRelay" in surgeOptions &&
-      surgeOptions.udpRelay === true;
+      surgeOptions.udpRelay === true &&
+      (singBox
+        ? ["trojan", "anytls", "shadowsocks"].includes(node.type)
+        : ["trojan", "shadowsocks"].includes(node.type));
+    const nonTrafficSurgeHint =
+      node.type === "http" &&
+      surgeOptions !== undefined &&
+      Object.keys(surgeOptions).every((k) => k === "testUrl");
     if (
-      (!singBox && node.tcpFastOpen !== undefined) ||
       (singBox && node.type === "anytls" && node.tcpFastOpen === true) ||
-      (!singBox && "skipCertVerify" in node && node.skipCertVerify !== undefined) ||
-      (!singBox && tls?.skipCertVerify !== undefined) ||
-      (surgeOptions !== undefined && !supportedUdpDeclaration)
+      (surgeOptions !== undefined && !supportedUdpDeclaration && !nonTrafficSurgeHint)
     )
       diagnostics.push({
         severity: "error",

@@ -92,12 +92,18 @@ export function inspectProfile(
     )
       error("TUNNEL_UNSUPPORTED", path, resource);
     if (resource.type === "proxy-group") {
-      if (
-        resource.surge !== undefined &&
-        (profile.target.engine !== "surge" ||
-          !["select", "surge-smart", "surge-fallback"].includes(resource.algorithm.type))
-      )
-        error("GROUP_OPTION_UNSUPPORTED", path + ".surge", resource);
+      if (resource.surge !== undefined) {
+        const hasTest =
+          resource.surge.url !== undefined ||
+          resource.surge.intervalSeconds !== undefined ||
+          resource.surge.timeoutSeconds !== undefined;
+        const allowed =
+          resource.algorithm.type === "select" ||
+          resource.algorithm.type === "surge-fallback" ||
+          (!hasTest &&
+            (resource.algorithm.type === "surge-smart" || resource.algorithm.type === "auto"));
+        if (!allowed) error("GROUP_OPTION_UNSUPPORTED", path + ".surge", resource);
+      }
       if (
         ["surge-smart", "surge-fallback"].includes(resource.algorithm.type) &&
         profile.target.engine !== "surge"

@@ -300,3 +300,24 @@ const invalidUdpGeneral: import("proxylang").SurgeGeneral = {
   "udp-policy-not-supported-behaviour": "reject",
 };
 void invalidUdpGeneral;
+
+// @feature docs/feature/profile/library/conditions.md#真实-ip-域名
+const realIpProfile = defineProfile({
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  realIp: [["*.local"], "350124.xyz"],
+});
+const flattenedRealIp: readonly string[] = realIpProfile.realIp;
+void flattenedRealIp;
+defineProfile({
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  // @ts-expect-error realIp accepts string fragments only
+  realIp: [123],
+});

@@ -140,9 +140,13 @@ export function normalizeSurgeProfile(p: Profile) {
   const dns = p.dns?.flatMap(({ pattern, server }) =>
     typeof server === "string" ? [{ pattern, server }] : [],
   );
+  const general = p.realIp?.length
+    ? { ...p.surge?.general, "always-real-ip": p.realIp }
+    : p.surge?.general;
   return lowerSurgeProfile({
     target: p.target,
     ...p.surge,
+    ...(general === undefined ? {} : { general }),
     ...(dns?.length ? { hosts: [...dns, ...(p.surge?.hosts ?? [])] } : {}),
     nodes: nodes.map((n) => {
       const { name: _name, ...rest } = n;

@@ -34,6 +34,7 @@
 | 隧道 | `surge.tailscale`、`surge.wireguard` | `singbox.tailscale` | 不支持 | 不支持 |
 | 相对 endpoint 状态目录 | 不适用 | 支持，基准为客户端工作目录 | 不适用 | 不适用 |
 | DNS 规则 | `[Host]` | `dns.rules`，只在 `standalone` | 不支持 | 不支持 |
+| 真实 IP 域名（`realIp`） | `[General]` `always-real-ip` | 只在 `standalone`（无 Fake-IP） | 只在 `standalone`（redir-host） | 不支持 |
 | Tailscale DNS | 不支持 | standalone 的 DNS 规则可以引用已登记的 Tailscale endpoint | 不支持 | 不支持 |
 | TUN | 不适用 | 只在 `standalone` | 不支持 | 不支持 |
 
@@ -78,14 +79,14 @@ check 结果中的每条诊断有 `severity`、`code`、`profile`、`path`，能
 | `PROTOCOL_UNSUPPORTED` | error | 节点协议不被目标支持 |
 | `PROXY_OPTION_UNSUPPORTED` | error | 节点选项不被目标支持，例如某个版本不支持的 vless 扩展 |
 | `GROUP_ALGORITHM_UNSUPPORTED` | error | 分组算法不被目标支持 |
-| `GROUP_OPTION_UNSUPPORTED` | error | 分组的引擎专属参数用在了别的引擎，或者用在不支持它的算法上 |
+| `GROUP_OPTION_UNSUPPORTED` | error | 分组的引擎专属参数用在了不支持它的算法上 |
 | `ALGORITHM_ENGINE_MISMATCH` | error | 引擎专属算法用在了别的引擎 |
 | `CONDITION_UNSUPPORTED` | error | 条件或条件选项不被目标支持，例如 iOS 上的 `processName`、Mihomo 上的 `includeSniffed: true` |
 | `RESOLVE_NESTED` | error | 会触发解析的条件出现在 `all`、`any`、`not` 内部，而目标只能在整条规则之前解析 |
 | `RULESET_UNSUPPORTED` | error | 目标不支持规则集 |
 | `RULESET_SOURCE_MISSING` | error | 规则集没有目标引擎的分支 |
 | `RULESET_SOURCE_CONFLICT` | error | 两个规则集的来源地址相同，但其它来源字段不同 |
-| `DNS_UNSUPPORTED` | error | 目标或模式不支持 Profile 的 DNS 规则，或在 sing-box standalone 以外使用 Tailscale DNS（`dns[i].server`） |
+| `DNS_UNSUPPORTED` | error | 目标或模式不支持 Profile 的 DNS 规则，fragment 模式声明非空 `realIp`，或在 sing-box standalone 以外使用 Tailscale DNS（`dns[i].server`） |
 | `TAILSCALE_DNS_OPTIONS_CONFLICT` | error | `dns[i].server.acceptDefaultResolvers` 与同一端点首条 DNS 规则的生效值不同 |
 | `TUNNEL_UNSUPPORTED` | error | 隧道类型不被目标支持 |
 | `ENDPOINT_STATE_OVERLAP` | error | 状态目录按[资源图](#资源图)规则重叠 |

@@ -236,6 +236,7 @@ export type NormalizedProfile = {
   readonly fallback: Action;
   readonly listener?: { readonly port: number; readonly resolver: string };
   readonly dns?: readonly DnsRule<string | TailscaleDnsServer<string>>[];
+  readonly realIp?: readonly string[];
   readonly tun?: Tun;
   readonly domainMatching?: "prefer-sniffed";
   readonly serverAliases?: Readonly<Record<string, string>>;

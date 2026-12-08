@@ -13,7 +13,7 @@
 | `dns-server` | `system`、IP 或 IP:port 的非空列表 |
 | `encrypted-dns-server` | https/h3/quic/tls/tcp DNS URL 的非空列表 |
 | `show-error-page-for-reject`、`exclude-simple-hostnames`、`ipv6`、`bypass-system`、`replica` | boolean |
-| `http-api-web-dashboard`、`proxy-restricted-to-lan` | boolean |
+| `http-api-web-dashboard`、`http-api-mcp`、`proxy-restricted-to-lan` | boolean |
 | `internet-test-url` | HTTP(S) URL，无认证或 fragment |
 | `skip-proxy` | 域名模式、IP 或 CIDR 的非空列表 |
 | `ipv6-vif` | `auto`、`always`、`disabled` |

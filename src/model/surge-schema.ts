@@ -110,6 +110,7 @@ const generalSchema = z.strictObject({
   "always-real-ip": list(hostPattern).optional(),
   "http-api": control.optional(),
   "http-api-web-dashboard": z.boolean().optional(),
+  "http-api-mcp": z.boolean().optional(),
   "external-controller-access": control.optional(),
   "hijack-dns": list(
     safe.refine((v) =>

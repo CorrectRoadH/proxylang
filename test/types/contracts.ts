@@ -321,3 +321,14 @@ defineProfile({
   // @ts-expect-error realIp accepts string fragments only
   realIp: [123],
 });
+
+// @feature docs/feature/profile/library/surge.md#general-与-host
+const surgeMcpGeneral: import("proxylang").SurgeGeneral = {
+  "http-api-mcp": true,
+};
+void surgeMcpGeneral;
+const invalidMcpGeneral: import("proxylang").SurgeGeneral = {
+  // @ts-expect-error http-api-mcp is boolean
+  "http-api-mcp": "true",
+};
+void invalidMcpGeneral;

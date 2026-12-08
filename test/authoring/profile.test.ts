@@ -626,3 +626,53 @@ test("all flattened Profile lists are readonly arrays and SDK-created elements r
   assert.deepEqual(empty.realIp, []);
   assert.deepEqual(empty.cases, []);
 });
+
+// @feature docs/feature/profile/library/surge.md#general-与-host
+test("Surge General accepts http-api-mcp on iOS and macOS and renders it in [General]", async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const { runBuild } = await import("../../dist/index.js");
+  const input = fixture();
+  const general = {
+    "http-api": { password: fixtureSecrets.TEST_PASSWORD, listen: "0.0.0.0:6171" },
+    "http-api-mcp": true,
+  } as const;
+  const iosProfile = defineProfile({
+    ...input,
+    target: { engine: "surge", platform: "ios", version: "6.0.0" },
+    surge: { general },
+  });
+  const macProfile = defineProfile({
+    ...input,
+    target: { engine: "surge", platform: "macos", version: "6.12.0" },
+    surge: { general: [general, { "http-api-mcp": false }] },
+  });
+  const dir = mkdtempSync(path.join(tmpdir(), "proxylang-http-api-mcp-"));
+  try {
+    const built = await runBuild(
+      defineBuild({
+        outDir: dir,
+        profiles: { ios: iosProfile, mac: macProfile },
+        secrets: fixtureSecrets,
+      }),
+      { validation: true },
+    );
+    assert.equal(built.published, true);
+    const iosContent = readFileSync(path.join(built.active!, "ios.conf"), "utf8");
+    assert.match(iosContent, /^http-api = test-only@0\.0\.0\.0:6171$/m);
+    assert.match(iosContent, /^http-api-mcp = true$/m);
+    const macContent = readFileSync(path.join(built.active!, "mac.conf"), "utf8");
+    assert.match(macContent, /^http-api-mcp = false$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  throws(
+    () =>
+      defineProfile({
+        ...input,
+        surge: { general: { "http-api-mcp": "true" as never } },
+      }),
+    "INVALID_FIELD",
+  );
+});

@@ -156,7 +156,7 @@ const uuidNode = {
   transport: transportSchema.optional(),
 };
 const surgeOptions = {
-  blockQuic: z.enum(["auto", "on", "off"]).optional(),
+  blockQuic: z.enum(["auto", "adaptive", "on", "off"]).optional(),
 };
 const portHoppingSchema = z
   .string()

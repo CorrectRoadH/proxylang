@@ -10,7 +10,13 @@ import { kindOf } from "../model/identity.js";
 import { engineOptionsSchema } from "../model/schema.js";
 import { hostSchema, managedSchema, realIpPatternSchema } from "../model/surge-schema.js";
 import { dnsRulesSchema } from "../model/dns.js";
-import { validateSurgeGeneral, type SurgeGeneral, type SurgeHost } from "../model/surge-schema.js";
+import {
+  validateSurgeGeneral,
+  validateSurgeExtraGeneral,
+  type SurgeGeneral,
+  type SurgeExtraGeneral,
+  type SurgeHost,
+} from "../model/surge-schema.js";
 import type {
   DeepReadonly,
   Profile,
@@ -47,7 +53,8 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     "cases",
   ]);
   exactDefinition(input.target, ["engine", "platform", "version"]);
-  if (input.surge !== undefined) exactDefinition(input.surge, ["managed", "general", "hosts"]);
+  if (input.surge !== undefined)
+    exactDefinition(input.surge, ["managed", "general", "extraGeneral", "hosts"]);
   if (input.singBox !== undefined) {
     exactDefinition(input.singBox, [
       "mode",
@@ -154,9 +161,11 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
   }
   let surge: Profile["surge"];
   if (input.surge !== undefined) {
-    let general: SurgeGeneral | undefined;
-    if (input.surge.general !== undefined) {
-      general = {};
+    const mergeGeneralFragments = <T extends object>(
+      raw: unknown,
+      validate: (fragment: unknown) => boolean,
+    ): T => {
+      const merged = {} as Record<string, unknown>;
       const checked = new Set<object>();
       const costs = new Map<object, number>();
       let validationRemaining = 100000;
@@ -172,22 +181,33 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
         costs.set(value, total);
         return total;
       }
-      const fragments = Array.isArray(input.surge.general)
-        ? input.surge.general
-        : [input.surge.general];
-      for (const fragment of flatten<DeepReadonly<SurgeGeneral>>(fragments)) {
+      const fragments = Array.isArray(raw) ? raw : [raw];
+      for (const fragment of flatten<DeepReadonly<T>>(fragments)) {
         if (!checked.has(fragment)) {
           validationRemaining -= cost(fragment);
           if (validationRemaining < 0) fail("DEFINITION_OUTPUT_BUDGET_EXCEEDED");
-          if (!validateSurgeGeneral(fragment)) fail("INVALID_SURGE_GENERAL");
+          if (!validate(fragment)) fail("INVALID_SURGE_GENERAL");
           checked.add(fragment);
         }
-        Object.assign(general, fragment);
+        Object.assign(merged, fragment);
       }
-    }
+      return merged as T;
+    };
+    const general =
+      input.surge.general === undefined
+        ? undefined
+        : mergeGeneralFragments<SurgeGeneral>(input.surge.general, validateSurgeGeneral);
+    const extraGeneral =
+      input.surge.extraGeneral === undefined
+        ? undefined
+        : mergeGeneralFragments<SurgeExtraGeneral>(
+            input.surge.extraGeneral,
+            validateSurgeExtraGeneral,
+          );
     surge = {
       ...input.surge,
       ...(general === undefined ? {} : { general }),
+      ...(extraGeneral === undefined ? {} : { extraGeneral }),
       ...(input.surge.hosts === undefined
         ? {}
         : { hosts: flatten<DeepReadonly<SurgeHost>>(input.surge.hosts) }),

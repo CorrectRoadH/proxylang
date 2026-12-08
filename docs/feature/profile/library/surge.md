@@ -1,6 +1,6 @@
 # Surge Profile 设置与隧道
 
-目标为 macOS 6.12.0 与 iOS 6.0.0。`surge` 是普通严格对象，接受 `general`、`hosts`、`managed`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
+目标为 macOS 6.12.0 与 iOS 6.0.0。`surge` 是普通严格对象，接受 `general`、`extraGeneral`、`hosts`、`managed`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
 
 ## General 与 Host
 
@@ -26,6 +26,8 @@
 
 列表最多 1000 项，地址端口均受类型校验，拒绝控制字符和原生语法注入。iOS 拒绝 macOS 专属的 `bypass-system`、`replica`、`tls-provider`、`bypass-tun`、`external-controller-access`，也拒绝 processName、MAC 条件。
 
+`extraGeneral` 为尚未纳入强类型表的 Surge `[General]` 透传开关提供显式逃生舱，同样接受嵌套片段数组并按顺序浅合并，输出在 `[General]` 末尾。键须匹配 `^[a-z][a-z0-9-]{0,127}$` 且不得与已受管的 `general` 字段重名（避免绕过类型、平台或秘密校验）；值只接受布尔值、有限数字、非空安全字符串或非空标量列表（每项无逗号或控制字符），不接受对象或秘密引用。每个声明键在编译时输出 `UNVERIFIED_SURGE_OPTION` warning，由原生客户端或 `--check` 验收其版本支持。
+
 `hosts` 接受 `SurgeHost` 的嵌套片段，条目为 `{ pattern, address?, server? }`，address 与 server 至少一个。pattern 支持原生域名 glob；address 为 IP 或域名别名；server 为 system、IP DNS 或加密 DNS。顺序保留，不覆盖或去重。与通用 `dns` 的合并及冲突见[DNS 规则](conditions.md#dns-规则)。
 
 ## 托管配置
@@ -36,13 +38,13 @@
 
 ## Tailscale
 
-`surge.tailscale({ id, name?, sectionName, authKey, hostname, dnsServer?, autoAddMagicDnsRule?, idleKeepalive? })` 返回 Surge 隧道。authKey 是秘密引用；hostname 为域名；dnsServer 为 DNS 字符串列表；autoAddMagicDnsRule 为布尔值；idleKeepalive 为 -1–2147483647 的整数。
+`surge.tailscale({ id, name?, sectionName, authKey, hostname, dnsServer?, autoAddMagicDnsRule?, idleKeepalive?, allowPeerAccess?, advertiseExitNode?, advertiseRoutes? })` 返回 Surge 隧道。authKey 是秘密引用，hostname 为域名，dnsServer 为 DNS 字符串列表。autoAddMagicDnsRule、allowPeerAccess 与 advertiseExitNode 为布尔值；idleKeepalive 为 -1–2147483647 的整数，advertiseRoutes 为非空 CIDR 列表。
 
 ## WireGuard
 
-`surge.wireguard({ id, name?, sectionName, privateKey, selfIp, dnsServer?, mtu?, peers })` 返回 Surge 隧道。privateKey 为秘密引用，selfIp 为 IPv4，mtu 为 576–9000 整数，peers 为 1–1000 项。
+`surge.wireguard({ id, name?, sectionName, privateKey, selfIp, dnsServer?, mtu?, listenPort?, allowPeerAccess?, peers })` 返回 Surge 隧道。privateKey 为秘密引用，selfIp 为 IPv4，mtu 为 576–9000 整数，listenPort 为 1–65535 整数，allowPeerAccess 为布尔值，peers 为 1–1000 项。
 
-每个 peer 为 `{ publicKey, endpoint, allowedIps, presharedKey?, persistentKeepalive? }`。endpoint 为 hostname:port 或 IP:port，allowedIps 为非空 CIDR 列表。publicKey 为 32 字节规范 base64，privateKey 与可选 presharedKey 在渲染时按相同格式校验。persistentKeepalive 为 0–65535 整数。
+每个 peer 为 `{ publicKey, endpoint?, allowedIps, presharedKey?, persistentKeepalive? }`。endpoint 为 hostname:port 或 IP:port（未设置 `listenPort` 时必填，设置 `listenPort` 后可省略），allowedIps 为非空 CIDR 列表。publicKey 为 32 字节规范 base64，privateKey 与可选 presharedKey 在渲染时按相同格式校验。persistentKeepalive 为 0–65535 整数。
 
 两种隧道的 sectionName 都匹配 `^[A-Za-z][A-Za-z0-9_-]{0,127}$`，Profile 内唯一。SDK 生成 Proxy 行与专属 section，保留显式字段，不管理运行身份、登录或连接。
 

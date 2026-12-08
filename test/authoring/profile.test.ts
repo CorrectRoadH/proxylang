@@ -676,3 +676,162 @@ test("Surge General accepts http-api-mcp on iOS and macOS and renders it in [Gen
     "INVALID_FIELD",
   );
 });
+
+// @feature docs/feature/profile/library/surge.md#general-与-host
+test("Surge extraGeneral renders unmanaged options with warning and rejects managed or unsafe entries", async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const { runBuild } = await import("../../dist/index.js");
+  const input = fixture();
+  const profile = defineProfile({
+    ...input,
+    target: { engine: "surge", platform: "ios", version: "6.0.0" },
+    surge: {
+      general: { loglevel: "notify" },
+      extraGeneral: [
+        { "log-file-size-limit": 100, "allow-wifi-access": true },
+        [{ "wifi-access-socks5-port": 6153, "custom-list": ["a", "b"] }],
+      ],
+    },
+  });
+  const checked = checkBuild(defineBuild({ profiles: { ios: profile }, secrets: fixtureSecrets }));
+  assert.equal(checked.ok, true);
+  assert.deepEqual(
+    checked.profiles[0]!.diagnostics.filter((d) => d.code === "UNVERIFIED_SURGE_OPTION").map(
+      (d) => [d.severity, d.path],
+    ),
+    [
+      ["warning", "surge.extraGeneral.log-file-size-limit"],
+      ["warning", "surge.extraGeneral.allow-wifi-access"],
+      ["warning", "surge.extraGeneral.wifi-access-socks5-port"],
+      ["warning", "surge.extraGeneral.custom-list"],
+    ],
+  );
+  const dir = mkdtempSync(path.join(tmpdir(), "proxylang-extra-general-"));
+  try {
+    const built = await runBuild(
+      defineBuild({ outDir: dir, profiles: { ios: profile }, secrets: fixtureSecrets }),
+      { validation: true },
+    );
+    assert.equal(built.published, true);
+    const content = readFileSync(path.join(built.active!, "ios.conf"), "utf8");
+    assert.match(
+      content,
+      /\[General\]\nloglevel = notify\nlog-file-size-limit = 100\nallow-wifi-access = true\nwifi-access-socks5-port = 6153\ncustom-list = a, b\n/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  for (const bad of [
+    { loglevel: "info" },
+    { "http-api": "key@0.0.0.0:6171" },
+    { "http-api-mcp": true },
+    { "udp-policy-not-supported-behaviour": "REJECT" },
+    { BadKey: true },
+    { "bad-value": "line1\nline2" },
+    { "bad-list": ["a,b"] },
+    { "bad-secret": fixtureSecrets.TEST_PASSWORD },
+  ])
+    throws(
+      () => defineProfile({ ...input, surge: { extraGeneral: bad as never } }),
+      "INVALID_FIELD",
+    );
+});
+
+// @feature docs/feature/profile/library/surge.md#tailscale
+test("Surge 6 tunnels support peer access, route advertising, WireGuard listenPort, and adaptive blockQuic", async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const { runBuild } = await import("../../dist/index.js");
+  const ts = surge.tailscale({
+    id: "home-ts",
+    name: "Tailscale",
+    sectionName: "HomeTS",
+    authKey: fixtureSecrets.TEST_AUTH,
+    hostname: "surge-iphone",
+    allowPeerAccess: true,
+    advertiseExitNode: true,
+    advertiseRoutes: ["192.168.0.0/24", "10.0.0.0/24"],
+  });
+  const wg = surge.wireguard({
+    id: "home-wg",
+    name: "WireGuard",
+    sectionName: "HomeWG",
+    privateKey: fixtureSecrets.TEST_KEY,
+    selfIp: "10.8.0.1",
+    listenPort: 51820,
+    allowPeerAccess: true,
+    peers: [
+      {
+        publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        allowedIps: ["10.8.0.2/32"],
+      },
+    ],
+  });
+  const adaptive = proxy.trojan({
+    id: "adaptive",
+    server: "192.0.2.10",
+    port: 443,
+    password: fixtureSecrets.TEST_PASSWORD,
+    surge: { blockQuic: "adaptive" },
+  });
+  const profile = defineProfile({
+    target: { engine: "surge", platform: "ios", version: "6.0.0" },
+    proxies: [adaptive, ts, wg],
+    groups: [],
+    routes: [
+      ...defineRoutes({ when: match.domain("ts.example"), to: ts }),
+      ...defineRoutes({ when: match.domain("wg.example"), to: wg }),
+    ],
+    fallback: adaptive,
+  });
+  const dir = mkdtempSync(path.join(tmpdir(), "proxylang-surge6-"));
+  try {
+    const built = await runBuild(
+      defineBuild({ outDir: dir, profiles: { ios: profile }, secrets: fixtureSecrets }),
+      { validation: true },
+    );
+    assert.equal(built.published, true);
+    const content = readFileSync(path.join(built.active!, "ios.conf"), "utf8");
+    assert.match(content, /adaptive = trojan, .*block-quic=adaptive$/m);
+    assert.match(content, /^allow-peer-access = true$/m);
+    assert.match(content, /^advertise-exit-node = true$/m);
+    assert.match(content, /^advertise-routes = 192\.168\.0\.0\/24, 10\.0\.0\.0\/24$/m);
+    assert.match(content, /^listen-port = 51820$/m);
+    assert.match(
+      content,
+      /^peer = \(public-key = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=, allowed-ips = "10\.8\.0\.2\/32"\)$/m,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // WireGuard peer without endpoint is rejected when listenPort is omitted
+  throws(
+    () =>
+      surge.wireguard({
+        id: "no-listen-wg",
+        sectionName: "NoListenWG",
+        privateKey: fixtureSecrets.TEST_KEY,
+        selfIp: "10.8.0.1",
+        peers: [
+          {
+            publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            allowedIps: ["10.8.0.2/32"],
+          },
+        ],
+      }),
+    "INVALID_FIELD",
+  );
+  // adaptive blockQuic is rejected on non-Surge targets
+  const nonSurge = check({
+    target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+    proxies: [adaptive],
+    groups: [],
+    routes: [],
+    fallback: adaptive,
+  } as never);
+  assert.equal(nonSurge.ok, false);
+  assert.ok(nonSurge.profiles[0]!.diagnostics.some((d) => d.code === "PROXY_OPTION_UNSUPPORTED"));
+});

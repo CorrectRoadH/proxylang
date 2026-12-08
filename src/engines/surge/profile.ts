@@ -53,6 +53,15 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
       ]),
     ) as SurgeGeneral;
   }
+  if (parsed.data.extraGeneral) {
+    const extraGeneral = parsed.data.extraGeneral;
+    parsed.data.extraGeneral = Object.fromEntries(
+      Object.keys((input as SurgeProfileInput).extraGeneral!).map((key) => [
+        key,
+        extraGeneral[key]!,
+      ]),
+    );
+  }
   const p: SurgeProfileInput = deepFreeze(parsed.data);
   const tunnels = p.tunnels ?? [];
   const resources = [...p.nodes, ...tunnels, ...p.groups];
@@ -165,6 +174,13 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
       path: "rules",
       message: "External rule sets are resolved by the client, not by the compiler.",
     });
+  for (const key of Object.keys(p.extraGeneral ?? {}))
+    diagnostics.push({
+      severity: "warning",
+      code: "UNVERIFIED_SURGE_OPTION",
+      path: `surge.extraGeneral.${key}`,
+      message: `Unverified Surge [General] option "${key}" is emitted without SDK target validation.`,
+    });
   const result: SurgeProfileCompilation = deepFreeze({
     ok: true,
     artifactKind: "surge-profile",
@@ -251,6 +267,10 @@ function renderProfile(
         : String(v);
     lines.push(`${k} = ${value}`);
   }
+  for (const [k, v] of Object.entries(p.extraGeneral ?? {})) {
+    const value = Array.isArray(v) ? v.join(", ") : String(v);
+    lines.push(`${k} = ${value}`);
+  }
   lines.push("", "[Host]");
   for (const h of p.hosts ?? [])
     lines.push(
@@ -268,15 +288,22 @@ function renderProfile(
       if (t.autoAddMagicDnsRule !== undefined)
         lines.push(`auto-add-magic-dns-rule = ${t.autoAddMagicDnsRule}`);
       if (t.idleKeepalive !== undefined) lines.push(`idle-keepalive = ${t.idleKeepalive}`);
+      if (t.allowPeerAccess !== undefined) lines.push(`allow-peer-access = ${t.allowPeerAccess}`);
+      if (t.advertiseExitNode !== undefined)
+        lines.push(`advertise-exit-node = ${t.advertiseExitNode}`);
+      if (t.advertiseRoutes) lines.push(`advertise-routes = ${t.advertiseRoutes.join(", ")}`);
     } else {
       lines.push(`private-key = ${credential(t.privateKey, "key")}`, `self-ip = ${t.selfIp}`);
       if (t.dnsServer) lines.push(`dns-server = ${t.dnsServer.join(", ")}`);
       if (t.mtu !== undefined) lines.push(`mtu = ${t.mtu}`);
+      if (t.listenPort !== undefined) lines.push(`listen-port = ${t.listenPort}`);
+      if (t.allowPeerAccess !== undefined) lines.push(`allow-peer-access = ${t.allowPeerAccess}`);
       for (const peer of t.peers) {
         const values = [`public-key = ${peer.publicKey}`];
         if (peer.presharedKey)
           values.push(`preshared-key = ${credential(peer.presharedKey, "key")}`);
-        values.push(`allowed-ips = "${peer.allowedIps.join(", ")}"`, `endpoint = ${peer.endpoint}`);
+        values.push(`allowed-ips = "${peer.allowedIps.join(", ")}"`);
+        if (peer.endpoint) values.push(`endpoint = ${peer.endpoint}`);
         if (peer.persistentKeepalive !== undefined)
           values.push(`keepalive = ${peer.persistentKeepalive}`);
         lines.push(`peer = (${values.join(", ")})`);

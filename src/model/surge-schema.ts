@@ -124,9 +124,39 @@ const generalSchema = z.strictObject({
   "proxy-restricted-to-lan": z.boolean().optional(),
 });
 export type SurgeGeneral = z.infer<typeof generalSchema>;
+const managedGeneralKeys = new Set(Object.keys(generalSchema.shape));
+const extraGeneralKey = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,127}$/)
+  .refine((k) => !managedGeneralKeys.has(k));
+const extraGeneralScalarString = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((v) => v.trim() === v && !/[\p{C}\p{Zl}\p{Zp}\r\n]/u.test(v));
+const extraGeneralListItem = z.union([
+  z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((v) => v.trim() === v && !/[\p{C}\p{Zl}\p{Zp}\r\n,]/u.test(v)),
+  z.number().finite(),
+]);
+const extraGeneralValueSchema = z.union([
+  z.boolean(),
+  z.number().finite(),
+  extraGeneralScalarString,
+  list(extraGeneralListItem),
+]);
+export const extraGeneralSchema = z.record(extraGeneralKey, extraGeneralValueSchema);
+export type SurgeExtraGeneralValue = boolean | number | string | readonly (string | number)[];
+export type SurgeExtraGeneral = Readonly<Record<string, SurgeExtraGeneralValue>>;
 /** Internal fragment validation; caller must inspect data descriptors before invoking. */
 export const validateSurgeGeneral = (input: unknown): boolean =>
   generalSchema.safeParse(input).success;
+/** Internal fragment validation; caller must inspect data descriptors before invoking. */
+export const validateSurgeExtraGeneral = (input: unknown): boolean =>
+  extraGeneralSchema.safeParse(input).success;
 export const hostSchema = z
   .strictObject({
     pattern: hostPattern,
@@ -143,36 +173,48 @@ export const key = z
       Buffer.from(v, "base64").length === 32 && Buffer.from(v, "base64").toString("base64") === v,
   );
 const sectionName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,127}$/);
-export const tunnelSchema = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("tailscale"),
-    id: idSchema,
-    sectionName,
-    authKey: token,
-    hostname: domain,
-    dnsServer: list(dns).optional(),
-    autoAddMagicDnsRule: z.boolean().optional(),
-    idleKeepalive: z.number().int().min(-1).max(2147483647).optional(),
-  }),
-  z.strictObject({
-    type: z.literal("wireguard"),
-    id: idSchema,
-    sectionName,
-    privateKey: token,
-    selfIp: ip.refine((v) => isIP(v) === 4),
-    dnsServer: list(dns).optional(),
-    mtu: z.number().int().min(576).max(9000).optional(),
-    peers: list(
-      z.strictObject({
-        publicKey: key,
-        endpoint,
-        allowedIps: list(cidr()),
-        presharedKey: token.optional(),
-        persistentKeepalive: z.number().int().min(0).max(65535).optional(),
-      }),
-    ),
-  }),
-]);
+export const tunnelSchema = z
+  .discriminatedUnion("type", [
+    z.strictObject({
+      type: z.literal("tailscale"),
+      id: idSchema,
+      sectionName,
+      authKey: token,
+      hostname: domain,
+      dnsServer: list(dns).optional(),
+      autoAddMagicDnsRule: z.boolean().optional(),
+      idleKeepalive: z.number().int().min(-1).max(2147483647).optional(),
+      allowPeerAccess: z.boolean().optional(),
+      advertiseExitNode: z.boolean().optional(),
+      advertiseRoutes: list(cidr()).optional(),
+    }),
+    z.strictObject({
+      type: z.literal("wireguard"),
+      id: idSchema,
+      sectionName,
+      privateKey: token,
+      selfIp: ip.refine((v) => isIP(v) === 4),
+      dnsServer: list(dns).optional(),
+      mtu: z.number().int().min(576).max(9000).optional(),
+      listenPort: port.optional(),
+      allowPeerAccess: z.boolean().optional(),
+      peers: list(
+        z.strictObject({
+          publicKey: key,
+          endpoint: endpoint.optional(),
+          allowedIps: list(cidr()),
+          presharedKey: token.optional(),
+          persistentKeepalive: z.number().int().min(0).max(65535).optional(),
+        }),
+      ),
+    }),
+  ])
+  .refine(
+    (t) =>
+      t.type !== "wireguard" ||
+      t.listenPort !== undefined ||
+      t.peers.every((peer) => peer.endpoint !== undefined),
+  );
 export type SurgeTunnel = z.infer<typeof tunnelSchema>;
 const groupSchema = z.strictObject({
   id: idSchema,
@@ -298,6 +340,7 @@ export type SurgeProfileInput = {
   };
   readonly managed?: z.infer<typeof managedSchema>;
   readonly general?: SurgeGeneral;
+  readonly extraGeneral?: SurgeExtraGeneral;
   readonly hosts?: readonly SurgeHost[];
   readonly nodes: readonly ProxyNode[];
   readonly tunnels?: readonly SurgeTunnel[];
@@ -314,6 +357,7 @@ export const inputSchema = z.strictObject({
   }),
   managed: managedSchema.optional(),
   general: generalSchema.optional(),
+  extraGeneral: extraGeneralSchema.optional(),
   hosts: z.array(hostSchema).max(2000).optional(),
   nodes: z.array(nodeSchema).max(1000),
   tunnels: z.array(tunnelSchema).max(1000).optional(),

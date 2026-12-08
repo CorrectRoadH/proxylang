@@ -13,6 +13,7 @@ import type {
 } from "./types.js";
 import type {
   SurgeGeneral,
+  SurgeExtraGeneral,
   SurgeHost,
   SurgeCondition,
   SurgeTunnel as NativeTunnel,
@@ -120,6 +121,7 @@ export type Route = {
 export type RouteDefinition = Route;
 export type SurgeConfig = {
   readonly general?: Fragments<DeepReadonly<SurgeGeneral>>;
+  readonly extraGeneral?: Fragments<DeepReadonly<SurgeExtraGeneral>>;
   readonly hosts?: Fragments<DeepReadonly<SurgeHost>>;
   readonly managed?: DeepReadonly<SurgeProfileInput["managed"]>;
 };
@@ -174,6 +176,7 @@ export type ProfileDefinition = Common &
   );
 type ResolvedSurge = {
   readonly general?: DeepReadonly<SurgeGeneral>;
+  readonly extraGeneral?: DeepReadonly<SurgeExtraGeneral>;
   readonly hosts?: readonly DeepReadonly<SurgeHost>[];
   readonly managed?: DeepReadonly<SurgeProfileInput["managed"]>;
 };

@@ -332,3 +332,35 @@ const invalidMcpGeneral: import("proxylang").SurgeGeneral = {
   "http-api-mcp": "true",
 };
 void invalidMcpGeneral;
+
+const surgeExtra: import("proxylang").SurgeExtraGeneral = {
+  "log-file-size-limit": 100,
+  "allow-wifi-access": true,
+  "custom-list": ["a", "b"],
+};
+void surgeExtra;
+defineProfile({
+  target: { engine: "surge", platform: "ios", version: "6.0.0" },
+  proxies: [
+    proxy.trojan({
+      id: "adaptive",
+      server: "192.0.2.10",
+      port: 443,
+      password: secrets.TEST_PASSWORD,
+      surge: { blockQuic: "adaptive" },
+    }),
+    surge.tailscale({
+      id: "ts",
+      sectionName: "HomeTS",
+      authKey: secrets.TEST_PASSWORD,
+      hostname: "iphone",
+      allowPeerAccess: true,
+      advertiseExitNode: false,
+      advertiseRoutes: ["192.168.0.0/24"],
+    }),
+  ],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  surge: { extraGeneral: [[surgeExtra]] },
+});

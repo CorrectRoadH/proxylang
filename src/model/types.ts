@@ -60,7 +60,7 @@ export type ProxyTLS = {
 };
 export type SurgeProxyOptions = {
   readonly udpRelay?: boolean;
-  readonly blockQuic?: "auto" | "on" | "off";
+  readonly blockQuic?: "auto" | "adaptive" | "on" | "off";
 };
 type SurgeAutomaticUdpOptions = Omit<SurgeProxyOptions, "udpRelay"> & {
   readonly udpRelay?: true;

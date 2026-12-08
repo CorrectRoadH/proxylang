@@ -26,7 +26,12 @@ export type {
   SecretRef,
 } from "../model/profile-types.js";
 export type { GroupAlgorithm, DnsRule } from "../model/types.js";
-export type { SurgeGeneral, SurgeHost } from "../model/surge-schema.js";
+export type {
+  SurgeGeneral,
+  SurgeExtraGeneral,
+  SurgeExtraGeneralValue,
+  SurgeHost,
+} from "../model/surge-schema.js";
 import type { ProxyNode } from "../model/profile-types.js";
 export type Socks5Node = Extract<ProxyNode, { type: "socks5" }>;
 export type HttpNode = Extract<ProxyNode, { type: "http" }>;

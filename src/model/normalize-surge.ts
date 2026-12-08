@@ -31,6 +31,7 @@ function lowerSurgeProfile(input: SurgeDefinitionInput) {
     "target",
     "managed",
     "general",
+    "extraGeneral",
     "hosts",
     "nodes",
     "tunnels",

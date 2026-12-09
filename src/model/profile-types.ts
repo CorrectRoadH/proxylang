@@ -124,6 +124,7 @@ export type SurgeConfig = {
   readonly extraGeneral?: Fragments<DeepReadonly<SurgeExtraGeneral>>;
   readonly hosts?: Fragments<DeepReadonly<SurgeHost>>;
   readonly managed?: DeepReadonly<SurgeProfileInput["managed"]>;
+  readonly ipRewrite?: DeepReadonly<SurgeProfileInput["ipRewrite"]>;
 };
 export type SingBoxOptions = {
   readonly mode?: "standalone" | "fragment";
@@ -179,6 +180,7 @@ type ResolvedSurge = {
   readonly extraGeneral?: DeepReadonly<SurgeExtraGeneral>;
   readonly hosts?: readonly DeepReadonly<SurgeHost>[];
   readonly managed?: DeepReadonly<SurgeProfileInput["managed"]>;
+  readonly ipRewrite?: DeepReadonly<SurgeProfileInput["ipRewrite"]>;
 };
 type FlattenedProfile<D extends ProfileDefinition> = D extends ProfileDefinition
   ? Omit<D, "proxies" | "groups" | "routes" | "dns" | "realIp" | "cases" | "surge"> & {

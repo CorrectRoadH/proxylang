@@ -54,7 +54,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
   ]);
   exactDefinition(input.target, ["engine", "platform", "version"]);
   if (input.surge !== undefined)
-    exactDefinition(input.surge, ["managed", "general", "extraGeneral", "hosts"]);
+    exactDefinition(input.surge, ["managed", "general", "extraGeneral", "hosts", "ipRewrite"]);
   if (input.singBox !== undefined) {
     exactDefinition(input.singBox, [
       "mode",

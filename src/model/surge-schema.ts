@@ -38,6 +38,12 @@ const cidr = (version?: 4 | 6) =>
       return false;
     }
   });
+const strictCidr = cidr().refine((value) => isIP(value.slice(0, value.indexOf("/"))) !== 0);
+const ipRewriteRuleSchema = z.strictObject({
+  target: z.union([ip, strictCidr]),
+  action: z.enum(["reflect", "reject", "drop"]),
+});
+type SurgeIpRewriteRule = z.infer<typeof ipRewriteRuleSchema>;
 const port = z.number().int().min(1).max(65535);
 function addressPort(value: string, allowHost: boolean, portRequired: boolean): boolean {
   if (!portRequired && isIP(value)) return true;
@@ -106,6 +112,7 @@ const generalSchema = z.strictObject({
   "bypass-system": z.boolean().optional(),
   replica: z.boolean().optional(),
   "tls-provider": z.enum(["default", "openssl"]).optional(),
+  "tun-included-routes": list(strictCidr).optional(),
   "bypass-tun": list(cidr()).optional(),
   "always-real-ip": list(hostPattern).optional(),
   "http-api": control.optional(),
@@ -342,6 +349,7 @@ export type SurgeProfileInput = {
   readonly general?: SurgeGeneral;
   readonly extraGeneral?: SurgeExtraGeneral;
   readonly hosts?: readonly SurgeHost[];
+  readonly ipRewrite?: readonly SurgeIpRewriteRule[];
   readonly nodes: readonly ProxyNode[];
   readonly tunnels?: readonly SurgeTunnel[];
   readonly groups: readonly SurgeGroup[];
@@ -359,6 +367,7 @@ export const inputSchema = z.strictObject({
   general: generalSchema.optional(),
   extraGeneral: extraGeneralSchema.optional(),
   hosts: z.array(hostSchema).max(2000).optional(),
+  ipRewrite: z.array(ipRewriteRuleSchema).optional(),
   nodes: z.array(nodeSchema).max(1000),
   tunnels: z.array(tunnelSchema).max(1000).optional(),
   groups: z.array(groupSchema).max(1000),

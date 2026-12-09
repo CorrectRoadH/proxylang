@@ -32,6 +32,10 @@ Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样�
 
 每条作者路由产生一条原生 Rule 行，无辅助路由重排；0-based 原生规则索引 i 映射作者 `routes[i]`。最后追加 FINAL，其来源是 fallback，没有作者路由序号。内置出口分别编码 DIRECT 与各 REJECT 形式。
 
+## IP Rewrite {#ip-rewrite}
+
+非空 `surge.ipRewrite` 在 General 后生成 `[IP Rewrite]` 段，每项按数组顺序输出为 `<target> = <action>`。空数组和省略字段均不生成该段。`tun-included-routes` 在 General 中按顺序以逗号和空格分隔各 CIDR。声明方式见 [Surge Profile 契约](../../profile/library/surge.md#ip-rewrite)。
+
 ## DNS 与隧道
 
 通用 DNS 条目在 Host 段中位于原生 hosts 前，DoH 路径和端口保持。非空 `realIp` 编码为 `[General]` 中的 `always-real-ip`。隧道生成 Proxy 行及对应 Tailscale/WireGuard section，字段与格式限制见[Surge 编写 API](../../profile/library/surge.md)。

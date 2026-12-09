@@ -40,7 +40,13 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
   }
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) {
-    error("INVALID_SCHEMA");
+    for (const issue of parsed.error.issues) {
+      if (issue.path[0] === "ipRewrite") {
+        const [, index, field] = issue.path;
+        const path = typeof index === "number" ? `surge.ipRewrite[${index}]` : "surge.ipRewrite";
+        error("INVALID_SCHEMA", typeof field === "string" ? `${path}.${field}` : path);
+      } else if (!diagnostics.some((d) => d.path === "$")) error("INVALID_SCHEMA");
+    }
     return failure();
   }
   // Zod object parsing follows schema order; native profile ordering follows the author.
@@ -63,6 +69,13 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
     );
   }
   const p: SurgeProfileInput = deepFreeze(parsed.data);
+  if (p.ipRewrite?.length) {
+    const [minMajor, minMinor] =
+      p.target.platform === "ios" ? ([5, 23] as const) : ([6, 10] as const);
+    const [major = NaN, minor = NaN] = p.target.version.split(".").map(Number);
+    if (!(major > minMajor || (major === minMajor && minor >= minMinor)))
+      error("TARGET_UNSUPPORTED", "surge.ipRewrite");
+  }
   const tunnels = p.tunnels ?? [];
   const resources = [...p.nodes, ...tunnels, ...p.groups];
   if (resources.length > 1000) error("RESOURCE_LIMIT");
@@ -270,6 +283,10 @@ function renderProfile(
   for (const [k, v] of Object.entries(p.extraGeneral ?? {})) {
     const value = Array.isArray(v) ? v.join(", ") : String(v);
     lines.push(`${k} = ${value}`);
+  }
+  if (p.ipRewrite?.length) {
+    lines.push("", "[IP Rewrite]");
+    for (const { target, action } of p.ipRewrite) lines.push(`${target} = ${action}`);
   }
   lines.push("", "[Host]");
   for (const h of p.hosts ?? [])

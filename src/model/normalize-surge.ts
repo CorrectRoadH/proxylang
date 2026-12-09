@@ -33,6 +33,7 @@ function lowerSurgeProfile(input: SurgeDefinitionInput) {
     "general",
     "extraGeneral",
     "hosts",
+    "ipRewrite",
     "nodes",
     "tunnels",
     "names",

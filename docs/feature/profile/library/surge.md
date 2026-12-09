@@ -1,6 +1,6 @@
 # Surge Profile 设置与隧道
 
-目标为 macOS 6.12.0 与 iOS 6.0.0。`surge` 是普通严格对象，接受 `general`、`extraGeneral`、`hosts`、`managed`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
+目标为 macOS 6.12.0 与 iOS 6.0.0。`surge` 是普通严格对象，接受 `general`、`extraGeneral`、`hosts`、`managed`、`ipRewrite`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
 
 ## General 与 Host
 
@@ -18,6 +18,7 @@
 | `skip-proxy` | 域名模式、IP 或 CIDR 的非空列表 |
 | `ipv6-vif` | `auto`、`always`、`disabled` |
 | `tls-provider` | `default`、`openssl` |
+| `tun-included-routes` | IPv4 或 IPv6 CIDR 非空列表 |
 | `bypass-tun` | CIDR 非空列表 |
 | `always-real-ip` | 域名模式非空列表 |
 | `http-api`、`external-controller-access` | `{ password: SecretRef, listen: IP:port }` |
@@ -29,6 +30,24 @@
 `extraGeneral` 为尚未纳入强类型表的 Surge `[General]` 透传开关提供显式逃生舱，同样接受嵌套片段数组并按顺序浅合并，输出在 `[General]` 末尾。键须匹配 `^[a-z][a-z0-9-]{0,127}$` 且不得与已受管的 `general` 字段重名（避免绕过类型、平台或秘密校验）；值只接受布尔值、有限数字、非空安全字符串或非空标量列表（每项无逗号或控制字符），不接受对象或秘密引用。每个声明键在编译时输出 `UNVERIFIED_SURGE_OPTION` warning，由原生客户端或 `--check` 验收其版本支持。
 
 `hosts` 接受 `SurgeHost` 的嵌套片段，条目为 `{ pattern, address?, server? }`，address 与 server 至少一个。pattern 支持原生域名 glob；address 为 IP 或域名别名；server 为 system、IP DNS 或加密 DNS。顺序保留，不覆盖或去重。与通用 `dns` 的合并及冲突见[DNS 规则](conditions.md#dns-规则)。
+
+## IP Rewrite {#ip-rewrite}
+
+在设备的 Surge Profile 中声明 `surge.ipRewrite`，让 Surge 按目标地址处理进入 VIF 的流量。每项为 `{ target, action }`，目标可为 IPv4 或 IPv6 地址或 CIDR，动作可为 `reflect`、`reject` 或 `drop`。匹配按声明顺序进行，首条命中生效。非空数组要求 Surge iOS 5.23.0 或 macOS 6.10.0 起的版本，并须使用 SDK 支持的精确目标。非法目标或动作在构建检查时报告错误。
+
+在支持的 iOS Profile 中配置 SideStore 时，可声明以下片段：
+
+```ts
+surge: {
+  general: {
+    "ipv6-vif": "disabled",
+    "tun-included-routes": ["10.7.0.1/32"],
+  },
+  ipRewrite: [{ target: "10.7.0.1", action: "reflect" }],
+}
+```
+
+生成的配置将指定地址路由至 VIF，再由 Surge 回环至设备自身。生成结果测试覆盖 iOS 和 macOS，实际回环由设备验收。[Surge IP Rewrite 手册](https://manual.nssurge.com/features/ip-rewrite.html)
 
 ## 托管配置
 

@@ -6,6 +6,8 @@ export type {
   BuildDefinition,
   CheckResult,
   BuildResult,
+  ProfileDiff,
+  DiffLine,
   Selection,
   Origin,
 } from "./build/index.js";

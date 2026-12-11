@@ -48,18 +48,33 @@ type Selection =
 ## `runBuild`
 
 ```ts
-runBuild(definition: BuildDefinition, options?: { validation?: boolean }): Promise<BuildResult>
+runBuild(definition: BuildDefinition, options?: { validation?: boolean; dryRun?: boolean }): Promise<BuildResult>
 ```
 
 ```ts
+type DiffLine = {
+  kind: "added" | "removed";
+  section?: string;
+  line: string;
+};
+
+type ProfileDiff = {
+  file: string;
+  status: "added" | "removed" | "modified" | "unchanged";
+  added: number;
+  removed: number;
+  changes: readonly DiffLine[];
+};
+
 type BuildResult = {
   published: boolean;
   exitCode: 0 | 1 | 2;
   code: string;
   check: CheckResult;
-  active?: string;   // published 为 true 时，活动目录 out 的绝对路径
-  hint?: string;     // 需要人工恢复时的说明
+  active?: string;             // published 为 true 时，活动目录 out 的绝对路径
+  diff?: readonly ProfileDiff[]; // dryRun 为 true 且渲染成功时，与活动 out 的脱敏差异
+  hint?: string;               // 需要人工恢复时的说明
 };
 ```
 
-先执行与 `checkBuild` 相同的检查，失败时 `published: false`、`exitCode: 1`，不读秘密。检查通过后读取秘密、渲染全部 Profile，再按[批次发布](architecture.md)写入。没有 `outDir` 时返回 `OUTPUT_DIRECTORY_REQUIRED`。
+先执行与 `checkBuild` 相同的检查，失败时 `published: false`、`exitCode: 1`，不读秘密。检查通过后读取秘密、渲染全部 Profile，再按[批次发布](architecture.md)写入。`dryRun: true` 时跳过发布与锁目录，直接对照活动目录 `out` 生成脱敏后的 `diff` 并返回 `code: "DRY_RUN"`、`published: false`、`exitCode: 0`。没有 `outDir` 时返回 `OUTPUT_DIRECTORY_REQUIRED`。

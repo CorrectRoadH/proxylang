@@ -2,7 +2,7 @@
 // @concord-file
 // @concord-implements docs/feature/build/cli.md
 import { definitionDiagnostic, targetCatalog } from "./build/index.js";
-import type { CheckResult } from "./build/index.js";
+import type { CheckResult, ProfileDiff } from "./build/index.js";
 import type { Diagnostic } from "./model/types.js";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -45,10 +45,12 @@ function human(value: unknown): string {
     const result = value as {
       check: CheckResult;
       code: string;
+      diff?: readonly ProfileDiff[];
       secretName?: string;
       hint?: string;
     };
-    return `${humanCheck(result.check)}\n${result.code}${result.secretName ? " " + result.secretName : ""}${result.hint ? "\n" + result.hint : ""}`;
+    const diffText = result.diff ? `\n${humanDiff(result.diff)}` : "";
+    return `${humanCheck(result.check)}${diffText}\n${result.code}${result.secretName ? " " + result.secretName : ""}${result.hint ? "\n" + result.hint : ""}`;
   }
   if ("targets" in value)
     return (
@@ -102,13 +104,30 @@ function humanCheck(check: CheckResult): string {
     `\ncases: ${check.cases.filter((c) => c.ok).length} passed, ${check.cases.filter((c) => !c.ok).length} failed\n${check.cases.map((c) => `  ${c.ok ? "✓" : "✗"} ${c.profile} "${c.name}": expected ${c.expected}, ${c.actual ? "got " + c.actual : c.outcome}${c.needs ? " needs: " + c.needs.kind + (c.needs.kind === "ruleSet" ? " " + c.needs.id : "") : ""}${c.route ? ` at routes[${c.route.index}]${c.route.origin ? ` ${c.route.origin.file}:${c.route.origin.line}:${c.route.origin.column}` : ""}` : ""}`).join("\n")}\n${check.code}`
   );
 }
+function humanDiff(diffs: readonly ProfileDiff[]): string {
+  const lines = ["diff:"];
+  for (const item of diffs) {
+    if (item.status === "unchanged") {
+      lines.push(`  = ${item.file} (unchanged)`);
+      continue;
+    }
+    const marker = item.status === "added" ? "+" : item.status === "removed" ? "-" : "~";
+    lines.push(`  ${marker} ${item.file} (+${item.added} -${item.removed})`);
+    for (const change of item.changes) {
+      const sign = change.kind === "added" ? "+" : "-";
+      const prefix = change.section ? `${change.section} ` : "";
+      lines.push(`    ${prefix}${sign} ${change.line}`);
+    }
+  }
+  return lines.join("\n");
+}
 function failure(code: string, detail: object = {}): number {
   print({ ok: false, code, ...detail });
   return 1;
 }
 const usage = [
   "proxylang check [--json]",
-  "proxylang build [--validation] [--json]",
+  "proxylang build [--validation] [--dry-run] [--json]",
   "proxylang explain --profile KEY (--request JSON | --request-file FILE) [--json]",
   "proxylang targets [--json]",
 ];
@@ -196,7 +215,10 @@ async function main(args: string[]): Promise<number> {
     return failure("INVALID_ARGUMENTS");
   for (let i = 0; i < rest.length; i++) {
     const option = rest[i]!;
-    if (option === "--json" || (command === "build" && option === "--validation")) {
+    if (
+      option === "--json" ||
+      (command === "build" && (option === "--validation" || option === "--dry-run"))
+    ) {
       if (flags.has(option)) return failure("INVALID_ARGUMENTS");
       flags.add(option);
     } else if (
@@ -330,7 +352,10 @@ async function main(args: string[]): Promise<number> {
         return failure("INVALID_REQUEST", d?.paths ? { paths: d.paths } : {});
       }
     }
-    const built = await runBuild(definition, { validation: flags.has("--validation") });
+    const built = await runBuild(definition, {
+      validation: flags.has("--validation"),
+      dryRun: flags.has("--dry-run"),
+    });
     print(built);
     return built.exitCode;
   } finally {

@@ -13,9 +13,10 @@ import { prepareProfile, renderPrepared } from "./plans.js";
 import { pathsOverlap } from "../model/paths.js";
 import { secretReader, secretFailure } from "./secrets.js";
 import { publishProfiles, SurgePublishError } from "./publish.js";
+import { diffProfiles, type DiffLine, type ProfileDiff } from "./diff.js";
 import { RenderError } from "../model/errors.js";
 export { defineBuild } from "../authoring/build.js";
-export type { BuildDefinition };
+export type { BuildDefinition, DiffLine, ProfileDiff };
 export type { Origin } from "../model/identity.js";
 export type { Selection };
 export type CheckResult = {
@@ -37,6 +38,7 @@ export type BuildResult = {
   readonly code: string;
   readonly check: CheckResult;
   readonly active?: string;
+  readonly diff?: readonly ProfileDiff[];
   readonly hint?: string;
   readonly secretName?: string;
 };
@@ -109,12 +111,13 @@ export function checkBuild(definition: BuildDefinition): CheckResult {
 }
 export async function runBuild(
   definition: BuildDefinition,
-  options: { readonly validation?: boolean } = {},
+  options: { readonly validation?: boolean; readonly dryRun?: boolean } = {},
 ): Promise<BuildResult> {
   const { check, prepared, entries } = compile(definition);
   if (
-    Object.keys(options).some((k) => k !== "validation") ||
-    (options.validation !== undefined && typeof options.validation !== "boolean")
+    Object.keys(options).some((k) => k !== "validation" && k !== "dryRun") ||
+    (options.validation !== undefined && typeof options.validation !== "boolean") ||
+    (options.dryRun !== undefined && typeof options.dryRun !== "boolean")
   )
     return { published: false, exitCode: 1, code: "INVALID_BUILD_OPTIONS", check };
   if (!check.ok) return { published: false, exitCode: 1, code: check.code, check };
@@ -123,13 +126,25 @@ export async function runBuild(
   const output = resolve(definition.outDir);
   const active = join(output, "out");
   try {
-    const read = secretReader(definition.secrets, options.validation ?? false);
+    const baseRead = secretReader(definition.secrets, options.validation ?? false);
+    const seenSecrets = new Set<string>();
+    const read = options.dryRun
+      ? (token: import("../model/types.js").Secret) => {
+          const value = baseRead(token);
+          seenSecrets.add(value);
+          return value;
+        }
+      : baseRead;
     const files = new Map<string, string>();
     for (const [i, p] of prepared.entries())
       files.set(
         `${entries[i]![0]}.${p.engine === "surge" ? "conf" : p.engine === "sing-box" ? "json" : "yaml"}`,
         renderPrepared(p, read),
       );
+    if (options.dryRun) {
+      const diff = await diffProfiles(files, active, seenSecrets);
+      return { published: false, exitCode: 0, code: "DRY_RUN", check, diff };
+    }
     await publishProfiles(files, output);
     return { published: true, exitCode: 0, code: "PUBLISHED", check, active };
   } catch (error) {

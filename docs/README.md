@@ -29,6 +29,5 @@ proxylang 让一个人或一个小团队用 TypeScript 维护多台设备的代�
 ## Roadmap
 
 - [从机场订阅生成节点模块](roadmap/subscription-import/README.md)
-- [构建前查看产物变化](roadmap/build-diff/README.md)
 
 用法示例见[项目 README](../README.md)。可复用的工程经验用 `concord memory search <关键词>` 查询。

@@ -132,6 +132,9 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
           }),
       ...(profile.realIp?.length ? { realIp: profile.realIp } : {}),
       ...extension,
+      ...(profile.serverAliases && Object.keys(profile.serverAliases).length
+        ? { serverAliases: profile.serverAliases }
+        : {}),
     }),
   ) as NormalizedProfile;
 }

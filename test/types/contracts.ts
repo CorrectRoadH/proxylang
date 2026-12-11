@@ -322,6 +322,28 @@ defineProfile({
   realIp: [123],
 });
 
+// @feature docs/feature/profile/library/conditions.md#服务端域名别名
+const aliasedProfile = defineProfile({
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  serverAliases: { "edge.example.com": "origin.example.com" },
+});
+const flattenedAliases: Readonly<Record<string, string>> = aliasedProfile.serverAliases;
+void flattenedAliases;
+void runBuild(build, { validation: true, dryRun: true });
+defineProfile({
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  // @ts-expect-error serverAliases values must be strings
+  serverAliases: { "edge.example.com": 123 },
+});
+
 // @feature docs/feature/profile/library/surge.md#general-与-host
 const surgeMcpGeneral: import("proxylang").SurgeGeneral = {
   "http-api-mcp": true,

@@ -308,11 +308,13 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
+export const serverAliasesSchema = z.record(domain, z.union([domain, ip]));
+
 export const engineOptionsSchema = z.strictObject({
   mode: z.enum(["standalone", "fragment"]).optional(),
   listener: z.strictObject({ port, resolver: ip }).optional(),
   domainMatching: z.literal("prefer-sniffed").optional(),
-  serverAliases: z.record(domain, z.union([domain, ip])).optional(),
+  serverAliases: serverAliasesSchema.optional(),
   cacheFile: z.boolean().optional(),
   unsupportedUdp: z.literal("reject").optional(),
   tun: z

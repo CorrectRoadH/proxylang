@@ -7,7 +7,7 @@ import {
 } from "../model/definitions.js";
 import { created, frozen, requireKind, parsed } from "./data.js";
 import { kindOf } from "../model/identity.js";
-import { engineOptionsSchema } from "../model/schema.js";
+import { engineOptionsSchema, serverAliasesSchema } from "../model/schema.js";
 import { hostSchema, managedSchema, realIpPatternSchema } from "../model/surge-schema.js";
 import { dnsRulesSchema } from "../model/dns.js";
 import {
@@ -50,6 +50,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     "mihomo",
     "dns",
     "realIp",
+    "serverAliases",
     "cases",
   ]);
   exactDefinition(input.target, ["engine", "platform", "version"]);
@@ -149,6 +150,30 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     return result;
   }
   const realIp = input.realIp === undefined ? [] : flattenStrings(input.realIp);
+  let serverAliases: Record<string, string> = {};
+  if (input.serverAliases !== undefined) {
+    const checked = serverAliasesSchema.safeParse(input.serverAliases);
+    if (!checked.success) throw new ProfileDefinitionError("INVALID_FIELD", ["serverAliases"]);
+    const entries = Object.entries(checked.data);
+    if (entries.length > 1000) throw new ProfileDefinitionError("INVALID_FIELD", ["serverAliases"]);
+    const seen = new Set<string>();
+    for (const [pattern] of entries) {
+      const lower = pattern.toLowerCase();
+      if (seen.has(lower)) throw new ProfileDefinitionError("INVALID_FIELD", ["serverAliases"]);
+      seen.add(lower);
+    }
+    serverAliases = checked.data;
+  }
+  const serverAliasEntries = Object.entries(serverAliases);
+  if (
+    serverAliasEntries.length &&
+    input.singBox?.serverAliases &&
+    Object.keys(input.singBox.serverAliases).length
+  )
+    throw new ProfileDefinitionError("SERVER_ALIASES_CONFLICT", [
+      "serverAliases",
+      "singBox.serverAliases",
+    ]);
   const dns = input.dns === undefined ? [] : flatten<ProfileDnsRule>(input.dns);
   if (dns) {
     const checked = dnsRulesSchema.safeParse(dns);
@@ -215,15 +240,34 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
   }
   if (surge?.hosts) for (const host of surge.hosts) parsed(hostSchema, host);
   if (surge?.managed) parsed(managedSchema, surge.managed);
-  if (dns?.length && surge?.hosts?.length) {
-    if (dns.length + surge.hosts.length > 2000) fail("INVALID_SURGE_HOSTS");
-    const patterns = new Map(dns.map((entry, index) => [entry.pattern.toLowerCase(), index]));
+  if (dns.length + serverAliasEntries.length + (surge?.hosts?.length ?? 0) > 2000)
+    fail("INVALID_SURGE_HOSTS");
+  const dnsPatterns = new Map(dns.map((entry, index) => [entry.pattern.toLowerCase(), index]));
+  for (const [pattern] of serverAliasEntries) {
+    const dnsIndex = dnsPatterns.get(pattern.toLowerCase());
+    if (dnsIndex !== undefined)
+      throw new ProfileDefinitionError("DNS_HOSTS_CONFLICT", [
+        `dns[${dnsIndex}]`,
+        `serverAliases.${pattern}`,
+      ]);
+  }
+  if (surge?.hosts?.length) {
+    const aliasPatterns = new Map(
+      serverAliasEntries.map(([pattern]) => [pattern.toLowerCase(), pattern]),
+    );
     for (const [index, host] of surge.hosts.entries()) {
       if (typeof host?.pattern !== "string") fail("INVALID_SURGE_HOSTS");
-      const dnsIndex = patterns.get(host.pattern.toLowerCase());
+      const lower = host.pattern.toLowerCase();
+      const dnsIndex = dnsPatterns.get(lower);
       if (dnsIndex !== undefined)
         throw new ProfileDefinitionError("DNS_HOSTS_CONFLICT", [
           `dns[${dnsIndex}]`,
+          `surge.hosts[${index}]`,
+        ]);
+      const aliasKey = aliasPatterns.get(lower);
+      if (aliasKey !== undefined)
+        throw new ProfileDefinitionError("SERVER_ALIASES_CONFLICT", [
+          `serverAliases.${aliasKey}`,
           `surge.hosts[${index}]`,
         ]);
     }
@@ -236,6 +280,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
   const {
     dns: _dns,
     realIp: _realIp,
+    serverAliases: _serverAliases,
     surge: _surge,
     proxies: _proxies,
     groups: _groups,
@@ -247,6 +292,7 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
       ...rest,
       dns,
       realIp,
+      serverAliases,
       cases: cases.map((item) => (kindOf(item) === "case" ? item : created(item, "case"))),
       proxies,
       groups,

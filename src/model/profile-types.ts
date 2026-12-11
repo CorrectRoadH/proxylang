@@ -139,6 +139,7 @@ type Common = {
   readonly cases?: Fragments<RouteCase>;
   readonly dns?: Fragments<ProfileDnsRule>;
   readonly realIp?: Fragments<string>;
+  readonly serverAliases?: Readonly<Record<string, string>>;
   readonly proxies: Fragments<ProfileProxy>;
   readonly routes: Fragments<Route>;
   readonly fallback: Exit;
@@ -183,7 +184,10 @@ type ResolvedSurge = {
   readonly ipRewrite?: DeepReadonly<SurgeProfileInput["ipRewrite"]>;
 };
 type FlattenedProfile<D extends ProfileDefinition> = D extends ProfileDefinition
-  ? Omit<D, "proxies" | "groups" | "routes" | "dns" | "realIp" | "cases" | "surge"> & {
+  ? Omit<
+      D,
+      "proxies" | "groups" | "routes" | "dns" | "realIp" | "serverAliases" | "cases" | "surge"
+    > & {
       readonly proxies: readonly ProfileProxy[];
       readonly groups: readonly (D extends { target: { engine: "surge" } }
         ? ProxyGroup
@@ -191,6 +195,7 @@ type FlattenedProfile<D extends ProfileDefinition> = D extends ProfileDefinition
       readonly routes: readonly Route[];
       readonly dns: readonly ProfileDnsRule[];
       readonly realIp: readonly string[];
+      readonly serverAliases: Readonly<Record<string, string>>;
       readonly cases: readonly RouteCase[];
       readonly surge?: D extends { target: { engine: "surge" } } ? ResolvedSurge : never;
     }

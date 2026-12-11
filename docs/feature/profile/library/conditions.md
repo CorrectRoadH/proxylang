@@ -108,3 +108,13 @@ sing-box 只在 standalone 支持非空 DNS 规则；Mihomo、Stash 不支持。
 Surge 将非空 `realIp` 编码为 `[General]` 中的 `always-real-ip`。若同一 Surge Profile 同时声明非空 `realIp` 与 `surge.general["always-real-ip"]`，报 `REAL_IP_CONFLICT`。
 
 sing-box 与 Mihomo 的 `standalone` 模式不启用 Fake-IP，真实 IP 约束天然满足。`fragment` 模式（sing-box、Mihomo、Stash）由宿主控制 DNS，声明非空 `realIp` 报 `DNS_UNSUPPORTED`。
+
+## 服务端域名别名
+
+`Profile.serverAliases` 是精确域名到域名或 IP 的只读字典，最多 1000 项，忽略大小写后键必须唯一；非法键值、重复键或超限报 `INVALID_FIELD`。空字典等价于未配置。
+
+Surge 将 `serverAliases` 编码为 `[Host]` 中的 `<域名> = <目标>`，排在 `dns` 之后、`surge.hosts` 之前。若与 `dns` 域名冲突报 `DNS_HOSTS_CONFLICT`，与 `surge.hosts` 冲突报 `SERVER_ALIASES_CONFLICT`。
+
+sing-box（`standalone` 与 `fragment`）用 `serverAliases` 替换匹配的节点拨号地址，保留显式 TLS 身份或原 server 作为 TLS 身份。同时声明非空顶层 `serverAliases` 与 `singBox.serverAliases` 报 `SERVER_ALIASES_CONFLICT`。
+
+Mihomo 与 Stash 暂不支持 `serverAliases`，声明非空字典报 `PROGRAM_OPTION_UNSUPPORTED`。

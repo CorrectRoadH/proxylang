@@ -142,6 +142,11 @@ export function normalizeSurgeProfile(p: Profile) {
   const dns = p.dns?.flatMap(({ pattern, server }) =>
     typeof server === "string" ? [{ pattern, server }] : [],
   );
+  const aliases = Object.entries(p.serverAliases ?? {}).map(([pattern, address]) => ({
+    pattern,
+    address,
+  }));
+  const mergedHosts = [...(dns ?? []), ...aliases, ...(p.surge?.hosts ?? [])];
   const general = p.realIp?.length
     ? { ...p.surge?.general, "always-real-ip": p.realIp }
     : p.surge?.general;
@@ -149,7 +154,7 @@ export function normalizeSurgeProfile(p: Profile) {
     target: p.target,
     ...p.surge,
     ...(general === undefined ? {} : { general }),
-    ...(dns?.length ? { hosts: [...dns, ...(p.surge?.hosts ?? [])] } : {}),
+    ...(mergedHosts.length ? { hosts: mergedHosts } : {}),
     nodes: nodes.map((n) => {
       const { name: _name, ...rest } = n;
       return { ...rest, ...("via" in rest && rest.via ? { via: rest.via.id } : {}) };

@@ -35,6 +35,7 @@
 | 相对 endpoint 状态目录 | 不适用 | 支持，基准为客户端工作目录 | 不适用 | 不适用 |
 | DNS 规则 | `[Host]` | `dns.rules`，只在 `standalone` | 不支持 | 不支持 |
 | 真实 IP 域名（`realIp`） | `[General]` `always-real-ip` | 只在 `standalone`（无 Fake-IP） | 只在 `standalone`（redir-host） | 不支持 |
+| 服务端域名别名（`serverAliases`） | `[Host]` | `standalone` 与 `fragment` | 不支持 | 不支持 |
 | Tailscale DNS | 不支持 | standalone 的 DNS 规则可以引用已登记的 Tailscale endpoint | 不支持 | 不支持 |
 | TUN | 不适用 | 只在 `standalone` | 不支持 | 不支持 |
 

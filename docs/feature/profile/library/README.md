@@ -36,7 +36,7 @@ General 片段在每次 defineProfile 内按对象身份缓存校验，每次出
 
 | 导出 | 签名 | 说明 |
 | --- | --- | --- |
-| `defineProfile` | `(input: ProfileDefinition) => Profile` | 校验字段集合、展开片段并冻结。返回的 Profile 中，`proxies`、`groups`、`routes`、`dns`、`realIp`、`cases` 是展开后按顺序排列的只读数组，元素保持原 SDK 对象身份。`target` 的字面量联合决定可写的引擎专属字段 |
+| `defineProfile` | `(input: ProfileDefinition) => Profile` | 校验字段集合、展开片段并冻结。返回的 Profile 中，`proxies`、`groups`、`routes`、`dns`、`realIp`、`cases` 是按顺序排列的只读数组，`serverAliases` 是冻结映射，元素保持原 SDK 对象身份。`target` 的字面量联合决定可写的引擎专属字段 |
 | `defineProxyGroup` | `(input: { id, name, algorithm, members, surge? }) => ProxyGroup` | `members` 展开后不能为空；`surge` 分支见下文 |
 | `defineRoutes` | `(input: { when: Fragments<Condition>, to: Exit }) => Route[]` | `when` 中的每个条件生成一条路由，顺序不变 |
 | `proxy.http` `proxy.trojan` `proxy.anytls` `proxy.hysteria2` `proxy.shadowsocks` `proxy.vmess` `proxy.vless` | `(options) => ProxyNode` | 协议字段见[节点](proxies.md) |
@@ -49,7 +49,7 @@ General 片段在每次 defineProfile 内按对象身份缓存校验，每次出
 | `defineSecrets` | 见[秘密](#秘密) | |
 | `dnsRule` | 见 [DNS 规则](conditions.md#dns-规则) | 按域名指定 IP、DoH 或 Tailscale DNS |
 
-`ProfileDefinition` 的字段：`target`、`proxies`、`groups`、`routes`、`fallback`，可选的 `dns`、`realIp`、`cases`，以及与目标引擎对应的 `surge`、`singBox` 或 `mihomo`（Stash 没有专属字段）。`cases` 的结构见[路由案例 API](../../routing-cases/library.md#routecase)。
+`ProfileDefinition` 的字段：`target`、`proxies`、`groups`、`routes`、`fallback`，可选的 `dns`、`realIp`、`serverAliases`、`cases`，以及与目标引擎对应的 `surge`、`singBox` 或 `mihomo`（Stash 没有专属字段）。`cases` 的结构见[路由案例 API](../../routing-cases/library.md#routecase)。
 
 ## 秘密
 
@@ -169,3 +169,4 @@ defineRoutes({ when: cnDirect, to: outbound.direct });
 | `EMPTY_FRAGMENT` | `members`、`all`、`any` 展开后为空 |
 | `INVALID_RESOURCE` | 资源字段收到的对象不是 SDK 构造器创建的 |
 | `REAL_IP_CONFLICT` | Profile 同时声明了非空 `realIp` 与 `surge.general["always-real-ip"]` |
+| `SERVER_ALIASES_CONFLICT` | Profile 同时声明了非空顶层 `serverAliases` 与 `singBox.serverAliases`，或与 `surge.hosts` 出现忽略大小写后相同的域名 |

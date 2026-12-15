@@ -57,7 +57,9 @@ surge: {
 
 ## Tailscale
 
-`surge.tailscale({ id, name?, sectionName, authKey, hostname, dnsServer?, autoAddMagicDnsRule?, idleKeepalive?, allowPeerAccess?, advertiseExitNode?, advertiseRoutes? })` 返回 Surge 隧道。authKey 是秘密引用，hostname 为域名，dnsServer 为 DNS 字符串列表。autoAddMagicDnsRule、allowPeerAccess 与 advertiseExitNode 为布尔值；idleKeepalive 为 -1–2147483647 的整数，advertiseRoutes 为非空 CIDR 列表。
+`surge.tailscale({ id, name?, sectionName, authKey, hostname, exitNode?, dnsServer?, autoAddMagicDnsRule?, idleKeepalive?, allowPeerAccess?, advertiseExitNode?, advertiseRoutes? })` 返回 Surge 隧道。authKey 是秘密引用，hostname 为域名，dnsServer 为 DNS 字符串列表。autoAddMagicDnsRule、allowPeerAccess 与 advertiseExitNode 为布尔值；idleKeepalive 为 -1–2147483647 的整数，advertiseRoutes 为非空 CIDR 列表。
+
+可选的 `exitNode` 写入 Surge 的 `exit-node`。传入短节点名、完整 DNS 名或 Tailnet IP 可指定出口，也可传入 `auto` 或 `none`。省略时不生成此行。选择出口和通过 `advertiseExitNode` 发布本机出口相互独立。
 
 ## WireGuard
 

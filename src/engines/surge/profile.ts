@@ -305,6 +305,7 @@ function renderProfile(
       if (t.autoAddMagicDnsRule !== undefined)
         lines.push(`auto-add-magic-dns-rule = ${t.autoAddMagicDnsRule}`);
       if (t.idleKeepalive !== undefined) lines.push(`idle-keepalive = ${t.idleKeepalive}`);
+      if (t.exitNode !== undefined) lines.push(`exit-node = ${t.exitNode}`);
       if (t.allowPeerAccess !== undefined) lines.push(`allow-peer-access = ${t.allowPeerAccess}`);
       if (t.advertiseExitNode !== undefined)
         lines.push(`advertise-exit-node = ${t.advertiseExitNode}`);

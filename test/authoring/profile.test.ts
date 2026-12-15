@@ -751,6 +751,7 @@ test("Surge 6 tunnels support peer access, route advertising, WireGuard listenPo
     sectionName: "HomeTS",
     authKey: fixtureSecrets.TEST_AUTH,
     hostname: "surge-iphone",
+    exitNode: "edge-us",
     allowPeerAccess: true,
     advertiseExitNode: true,
     advertiseRoutes: ["192.168.0.0/24", "10.0.0.0/24"],
@@ -797,6 +798,7 @@ test("Surge 6 tunnels support peer access, route advertising, WireGuard listenPo
     const content = readFileSync(path.join(built.active!, "ios.conf"), "utf8");
     assert.match(content, /adaptive = trojan, .*block-quic=adaptive$/m);
     assert.match(content, /^allow-peer-access = true$/m);
+    assert.match(content, /^exit-node = edge-us$/m);
     assert.match(content, /^advertise-exit-node = true$/m);
     assert.match(content, /^advertise-routes = 192\.168\.0\.0\/24, 10\.0\.0\.0\/24$/m);
     assert.match(content, /^listen-port = 51820$/m);
@@ -807,6 +809,17 @@ test("Surge 6 tunnels support peer access, route advertising, WireGuard listenPo
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+  throws(
+    () =>
+      surge.tailscale({
+        id: "bad-exit",
+        sectionName: "BadExit",
+        authKey: fixtureSecrets.TEST_AUTH,
+        hostname: "client",
+        exitNode: "edge-us\nallow-peer-access = true",
+      }),
+    "INVALID_FIELD",
+  );
   // WireGuard peer without endpoint is rejected when listenPort is omitted
   throws(
     () =>

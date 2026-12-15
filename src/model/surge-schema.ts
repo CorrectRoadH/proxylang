@@ -188,6 +188,7 @@ export const tunnelSchema = z
       sectionName,
       authKey: token,
       hostname: domain,
+      exitNode: z.union([domain, ip]).optional(),
       dnsServer: list(dns).optional(),
       autoAddMagicDnsRule: z.boolean().optional(),
       idleKeepalive: z.number().int().min(-1).max(2147483647).optional(),

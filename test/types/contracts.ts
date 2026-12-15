@@ -377,6 +377,7 @@ defineProfile({
       authKey: secrets.TEST_PASSWORD,
       hostname: "iphone",
       allowPeerAccess: true,
+      exitNode: "edge-us",
       advertiseExitNode: false,
       advertiseRoutes: ["192.168.0.0/24"],
     }),

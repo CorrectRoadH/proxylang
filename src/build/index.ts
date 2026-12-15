@@ -11,7 +11,7 @@ import type { Diagnostic, ProfileDiagnostic } from "../model/types.js";
 import type { Selection } from "../model/inspect-profile.js";
 import { prepareProfile, renderPrepared } from "./plans.js";
 import { pathsOverlap } from "../model/paths.js";
-import { secretReader, secretFailure } from "./secrets.js";
+import { preflightSecrets, secretReader, secretFailure } from "./secrets.js";
 import { publishProfiles, SurgePublishError } from "./publish.js";
 import { diffProfiles, type DiffLine, type ProfileDiff } from "./diff.js";
 import { RenderError } from "../model/errors.js";
@@ -41,6 +41,7 @@ export type BuildResult = {
   readonly diff?: readonly ProfileDiff[];
   readonly hint?: string;
   readonly secretName?: string;
+  readonly secretNames?: readonly string[];
 };
 function compile(definition: BuildDefinition) {
   if (kindOf(definition) !== "build") throw new ProfileDefinitionError("INVALID_BUILD_DEFINITION");
@@ -126,7 +127,8 @@ export async function runBuild(
   const output = resolve(definition.outDir);
   const active = join(output, "out");
   try {
-    const baseRead = secretReader(definition.secrets, options.validation ?? false);
+    const validation = options.validation ?? false;
+    const baseRead = secretReader(definition.secrets, validation);
     const seenSecrets = new Set<string>();
     const read = options.dryRun
       ? (token: import("../model/types.js").Secret) => {
@@ -135,6 +137,11 @@ export async function runBuild(
           return value;
         }
       : baseRead;
+    preflightSecrets(
+      entries.map(([, profile]) => profile),
+      read,
+      validation,
+    );
     const files = new Map<string, string>();
     for (const [i, p] of prepared.entries())
       files.set(

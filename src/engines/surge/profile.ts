@@ -194,6 +194,23 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
       path: `surge.extraGeneral.${key}`,
       message: `Unverified Surge [General] option "${key}" is emitted without SDK target validation.`,
     });
+  if (p.general?.["tun-included-routes"]?.length)
+    diagnostics.push({
+      severity: "warning",
+      code: "SURGE_TUN_INCLUDED_ROUTES_WARNING",
+      path: "surge.general.tun-included-routes",
+      message: "Surge warns against configuring tun-included-routes unless explicitly required.",
+    });
+  for (const [i, rule] of (p.ipRewrite ?? []).entries()) {
+    if (rule.action === "reflect")
+      diagnostics.push({
+        severity: "warning",
+        code: "SURGE_IP_REWRITE_REFLECT_DEPRECATED",
+        path: `surge.ipRewrite[${i}].action`,
+        message:
+          "Surge removed [IP Rewrite] reflect in iOS 6.2.0+ and macOS 6.13.0+; remove it unless targeting older clients.",
+      });
+  }
   const result: SurgeProfileCompilation = deepFreeze({
     ok: true,
     artifactKind: "surge-profile",

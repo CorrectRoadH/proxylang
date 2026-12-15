@@ -25,7 +25,9 @@ function print(value: unknown, text?: string) {
   );
 }
 function diagnosticMessage(diagnostic: Diagnostic): string {
-  return diagnostic.code === "TARGET_UNSUPPORTED" && diagnostic.path === "target.version"
+  return (diagnostic.code === "TARGET_UNSUPPORTED" && diagnostic.path === "target.version") ||
+    diagnostic.code === "SURGE_TUN_INCLUDED_ROUTES_WARNING" ||
+    diagnostic.code === "SURGE_IP_REWRITE_REFLECT_DEPRECATED"
     ? `  ${diagnostic.message}`
     : "";
 }
@@ -47,10 +49,16 @@ function human(value: unknown): string {
       code: string;
       diff?: readonly ProfileDiff[];
       secretName?: string;
+      secretNames?: readonly string[];
       hint?: string;
     };
     const diffText = result.diff ? `\n${humanDiff(result.diff)}` : "";
-    return `${humanCheck(result.check)}${diffText}\n${result.code}${result.secretName ? " " + result.secretName : ""}${result.hint ? "\n" + result.hint : ""}`;
+    const secretText = result.secretNames?.length
+      ? ` ${result.secretNames.join(", ")}`
+      : result.secretName
+        ? ` ${result.secretName}`
+        : "";
+    return `${humanCheck(result.check)}${diffText}\n${result.code}${secretText}${result.hint ? "\n" + result.hint : ""}`;
   }
   if ("targets" in value)
     return (
@@ -83,23 +91,42 @@ function human(value: unknown): string {
     .filter(Boolean)
     .join("  ");
 }
+function formatProfileDiagnostics(diagnostics: readonly Diagnostic[]): string[] {
+  const unverified = diagnostics.filter((d) => d.code === "EXTERNAL_RULESET_UNVERIFIED");
+  const lines: string[] = [];
+  let summarized = false;
+  for (const d of diagnostics) {
+    if (d.code === "EXTERNAL_RULESET_UNVERIFIED" && unverified.length > 1) {
+      if (!summarized) {
+        lines.push(
+          `  warning EXTERNAL_RULESET_UNVERIFIED  ${unverified.length} external rule sets (use --json for details)`,
+        );
+        summarized = true;
+      }
+      continue;
+    }
+    lines.push(
+      `  ${d.severity} ${d.code}  ${d.path}${diagnosticMessage(d)}${d.origin ? `  ${d.origin.file}:${d.origin.line}:${d.origin.column}` : ""}`,
+    );
+  }
+  return lines;
+}
 function humanCheck(check: CheckResult): string {
   return (
     check.profiles
-      .map(
-        (p) =>
-          `${p.ok ? "✓" : "✗"} ${p.key}  ${p.target.engine} ${p.target.platform} ${p.target.version}${p.selections
-            .flatMap((s) =>
-              s.kind === "algorithm"
-                ? [`  auto: ${s.group}→${s.algorithm}`]
-                : s.kind === "ruleSet"
-                  ? [`  ruleSets: ${s.ruleSet}→${s.branch} (${s.nativeName})`]
-                  : [],
-            )
-            .join(
-              "",
-            )}\n${p.diagnostics.map((d) => `  ${d.severity} ${d.code}  ${d.path}${diagnosticMessage(d)}${d.origin ? `  ${d.origin.file}:${d.origin.line}:${d.origin.column}` : ""}`).join("\n")}`,
-      )
+      .map((p) => {
+        const header = `${p.ok ? "✓" : "✗"} ${p.key}  ${p.target.engine} ${p.target.platform} ${p.target.version}${p.selections
+          .flatMap((s) =>
+            s.kind === "algorithm"
+              ? [`  auto: ${s.group}→${s.algorithm}`]
+              : s.kind === "ruleSet"
+                ? [`  ruleSets: ${s.ruleSet}→${s.branch} (${s.nativeName})`]
+                : [],
+          )
+          .join("")}`;
+        const diagLines = formatProfileDiagnostics(p.diagnostics);
+        return diagLines.length ? `${header}\n${diagLines.join("\n")}` : header;
+      })
       .join("\n") +
     `\ncases: ${check.cases.filter((c) => c.ok).length} passed, ${check.cases.filter((c) => !c.ok).length} failed\n${check.cases.map((c) => `  ${c.ok ? "✓" : "✗"} ${c.profile} "${c.name}": expected ${c.expected}, ${c.actual ? "got " + c.actual : c.outcome}${c.needs ? " needs: " + c.needs.kind + (c.needs.kind === "ruleSet" ? " " + c.needs.id : "") : ""}${c.route ? ` at routes[${c.route.index}]${c.route.origin ? ` ${c.route.origin.file}:${c.route.origin.line}:${c.route.origin.column}` : ""}` : ""}`).join("\n")}\n${check.code}`
   );

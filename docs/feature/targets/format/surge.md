@@ -34,7 +34,7 @@ Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样�
 
 ## IP Rewrite {#ip-rewrite}
 
-非空 `surge.ipRewrite` 在 General 后生成 `[IP Rewrite]` 段，每项按数组顺序输出为 `<target> = <action>`。空数组和省略字段均不生成该段。`tun-included-routes` 在 General 中按顺序以逗号和空格分隔各 CIDR。声明方式见 [Surge Profile 契约](../../profile/library/surge.md#ip-rewrite)。
+非空 `surge.ipRewrite` 在 General 后生成 `[IP Rewrite]` 段，每项按数组顺序输出为 `<target> = <action>`。空数组和省略字段均不生成该段。`tun-included-routes` 在 General 中按顺序以逗号和空格分隔各 CIDR。声明方式见 [Surge Profile 契约](../../profile/library/surge.md#ip-rewrite)。检查阶段对 `tun-included-routes` 发出 `SURGE_TUN_INCLUDED_ROUTES_WARNING` 警告，对 `[IP Rewrite]` 的 `reflect` 动作发出 `SURGE_IP_REWRITE_REFLECT_DEPRECATED` 警告（Surge iOS 6.2.0+ / macOS 6.13.0+ 已移除 `reflect`），两项警告均不阻断编译。
 
 ## DNS 与隧道
 

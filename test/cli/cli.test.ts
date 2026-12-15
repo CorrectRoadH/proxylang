@@ -288,3 +288,36 @@ export default defineBuild({profiles:{gateway:defineProfile({target:{engine:'sin
     await rm(root, { recursive: true, force: true });
   }
 });
+// @feature docs/feature/build/cli.md#输出
+test("CLI human check collapses multiple EXTERNAL_RULESET_UNVERIFIED warnings while JSON preserves all", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-cli-collapse-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    await writeFile(
+      join(root, "proxylang.config.ts"),
+      `import {defineBuild,defineProfile,defineRoutes,ruleSet,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+const first=ruleSet({id:'first',singBox:{url:'https://rules.example.com/a.json',format:'source',intervalSeconds:86400}});
+const second=ruleSet({id:'second',singBox:{url:'https://rules.example.com/b.json',format:'source',intervalSeconds:86400}});
+export default defineBuild({profiles:{gateway:defineProfile({target:{engine:'sing-box',platform:'linux',version:'1.14.4'},singBox:{mode:'fragment'},proxies:[],groups:[],routes:defineRoutes({when:[first,second],to:outbound.reject}),fallback:outbound.direct})}});`,
+    );
+    const human = run(root, ["check"]);
+    assert.equal(human.status, 0);
+    assert.match(
+      human.stdout,
+      /warning EXTERNAL_RULESET_UNVERIFIED  2 external rule sets \(use --json for details\)/,
+    );
+    const structured = json(root, ["check"]);
+    assert.equal(structured.status, 0);
+    const profiles = (
+      structured.result as {
+        profiles: { diagnostics: { code: string }[] }[];
+      }
+    ).profiles;
+    assert.equal(
+      profiles[0]!.diagnostics.filter((d) => d.code === "EXTERNAL_RULESET_UNVERIFIED").length,
+      2,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

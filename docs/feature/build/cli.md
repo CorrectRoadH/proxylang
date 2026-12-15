@@ -14,7 +14,7 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 
 ## 输出
 
-默认输出给人读的文本，写到 stdout；诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径和源码位置。目标版本不匹配时也会显示支持的稳定版本。
+默认输出给人读的文本，写到 stdout；诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径和源码位置。目标版本不匹配、以及 Surge 高风险/废弃警告也会附带说明文本；同一 Profile 下有多条 `EXTERNAL_RULESET_UNVERIFIED` 警告时，人读输出合并为单行摘要，`--json` 仍保留完整列表。构建缺少秘密时一次性报告全部缺失名称，并在非 `--validation` 模式下提示可使用 `--validation`。
 
 加 `--json` 时 stdout 只有一个 JSON 对象：
 

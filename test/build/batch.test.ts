@@ -127,6 +127,42 @@ test("validation never falls back to a production value and failure never publis
       assert.deepEqual(await readdir(dir), []);
       assert.doesNotMatch(JSON.stringify(result), /TEST_DO_NOT_ECHO/);
     }
+    const multiSecrets = defineSecrets({
+      FIRST_MISSING: { env: "TEST_FIRST_MISSING_NEVER_SET", validation: "val-1" },
+      SECOND_MISSING: { env: "TEST_SECOND_MISSING_NEVER_SET", validation: "val-2" },
+    });
+    const firstNode = proxy.trojan({
+      id: "first",
+      server: "192.0.2.10",
+      port: 443,
+      password: multiSecrets.FIRST_MISSING,
+    });
+    const secondNode = proxy.trojan({
+      id: "second",
+      server: "192.0.2.11",
+      port: 443,
+      password: multiSecrets.SECOND_MISSING,
+    });
+    const multiResult = await runBuild(
+      defineBuild({
+        outDir: dir,
+        profiles: {
+          one: defineProfile({
+            target: { engine: "surge", platform: "macos", version: "6.12.0" },
+            proxies: [firstNode, secondNode],
+            groups: [],
+            routes: defineRoutes({ when: match.domain("example.com"), to: firstNode }),
+            fallback: secondNode,
+          }),
+        },
+        secrets: multiSecrets,
+      }),
+    );
+    assert.equal(multiResult.code, "SECRET_MISSING");
+    assert.equal(multiResult.secretName, "FIRST_MISSING");
+    assert.deepEqual(multiResult.secretNames, ["FIRST_MISSING", "SECOND_MISSING"]);
+    assert.match(multiResult.hint ?? "", /--validation/);
+    assert.equal(multiResult.published, false);
     const secrets = defineSecrets({
       TEST_PASSWORD: { env: "TEST_MISSING_NEVER_SET", validation: "test-valid" },
     });

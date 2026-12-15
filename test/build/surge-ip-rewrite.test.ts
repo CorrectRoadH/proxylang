@@ -106,3 +106,43 @@ test("native compiler requires the IP Rewrite minimum for the target platform", 
     );
   }
 });
+
+// @feature docs/feature/targets/format/surge.md#ip-rewrite
+test("Surge check warns on tun-included-routes and deprecated IP Rewrite reflect without blocking", () => {
+  const warned = checkBuild(
+    defineBuild({
+      profiles: {
+        ios: defineProfile({
+          ...base,
+          target: targets[0],
+          surge: {
+            general: { "tun-included-routes": ["10.7.0.1/32"] },
+            ipRewrite: [
+              { target: "10.7.0.1", action: "reflect" },
+              { target: "10.7.0.0/24", action: "reject" },
+            ],
+          },
+        }),
+      },
+    }),
+  );
+  assert.equal(warned.ok, true);
+  const warnings = warned.profiles[0]!.diagnostics.filter((d) => d.severity === "warning");
+  assert.ok(
+    warnings.some(
+      (d) =>
+        d.code === "SURGE_TUN_INCLUDED_ROUTES_WARNING" &&
+        d.path === "surge.general.tun-included-routes",
+    ),
+  );
+  assert.ok(
+    warnings.some(
+      (d) =>
+        d.code === "SURGE_IP_REWRITE_REFLECT_DEPRECATED" && d.path === "surge.ipRewrite[0].action",
+    ),
+  );
+  assert.equal(
+    warnings.some((d) => d.path === "surge.ipRewrite[1].action"),
+    false,
+  );
+});

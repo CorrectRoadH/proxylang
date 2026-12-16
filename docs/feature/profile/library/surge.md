@@ -35,7 +35,7 @@
 
 在设备的 Surge Profile 中声明 `surge.ipRewrite`，让 Surge 按目标地址处理进入 VIF 的流量。每项为 `{ target, action }`，目标可为 IPv4 或 IPv6 地址或 CIDR，动作可为 `reflect`、`reject` 或 `drop`。匹配按声明顺序进行，首条命中生效。非空数组要求 Surge iOS 5.23.0 或 macOS 6.10.0 起的版本，并须使用 SDK 支持的精确目标。非法目标或动作在构建检查时报告错误。
 
-在支持的 iOS Profile 中配置 SideStore 时，可声明以下片段：
+以下 SideStore 示例适用于 iOS 6.0.0 目标。Mac 6.13.0 起和 iOS 6.2.0 起，客户端接受但忽略 `reflect`。勿把示例直接用于这些版本，详见[版本差异](../../targets/format/surge-versions.md)。
 
 ```ts
 surge: {

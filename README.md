@@ -10,6 +10,8 @@
 
 ## 支持哪些客户端
 
+[Surge Mac 与 iOS 版本差异](docs/feature/targets/format/surge-versions.md) · 查最低版本、Mac 6.12 升到 6.13 的行为变化和旧配置兼容性。
+
 | 客户端   | 平台         | 生成内容               | `group.auto()` |
 | -------- | ------------ | ---------------------- | -------------- |
 | Surge    | macOS、iOS   | 完整配置 `.conf`       | Smart          |

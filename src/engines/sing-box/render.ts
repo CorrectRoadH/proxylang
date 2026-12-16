@@ -167,15 +167,16 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
         server: "127.0.0.1",
         server_port: model.listener!.port,
       });
-    const tailscaleDnsTags = new Map<string, string>();
+    const dnsServerTags = new Map<string, string>();
     dns.rules = model.dns.map((rule, index) => {
       const tag = `pl-domain-dns-${index}`;
       const condition = dnsCondition(rule);
       if (typeof rule.server !== "string") {
         const { endpoint, acceptDefaultResolvers } = rule.server;
-        const existing = tailscaleDnsTags.get(endpoint);
+        const key = `tailscale:${endpoint}`;
+        const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
-        tailscaleDnsTags.set(endpoint, tag);
+        dnsServerTags.set(key, tag);
         dns.servers.push({
           type: "tailscale",
           tag,
@@ -185,14 +186,24 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
             : { accept_default_resolvers: acceptDefaultResolvers }),
         });
       } else if (isIP(rule.server)) {
+        const key = `udp:${rule.server}`;
+        const existing = dnsServerTags.get(key);
+        if (existing !== undefined) return { ...condition, server: existing };
+        dnsServerTags.set(key, tag);
         dns.servers.push({ type: "udp", tag, server: rule.server, server_port: 53 });
       } else {
         const url = dohUrl(rule.server);
+        const server = url.hostname.replace(/^\[|\]$/g, "");
+        const serverPort = Number(url.port || 443);
+        const key = `https:${server}:${serverPort}${url.pathname}`;
+        const existing = dnsServerTags.get(key);
+        if (existing !== undefined) return { ...condition, server: existing };
+        dnsServerTags.set(key, tag);
         dns.servers.push({
           type: "https",
           tag,
-          server: url.hostname.replace(/^\[|\]$/g, ""),
-          server_port: Number(url.port || 443),
+          server,
+          server_port: serverPort,
           path: url.pathname,
           tls: { enabled: true },
           domain_resolver: { server: DNS, strategy: "prefer_ipv4" },

@@ -99,7 +99,7 @@ def frame(scene, t, cover=False):
         else:
             mark(1062, 90, 104, INK)
         p = 1 if cover else smooth((t+.12)/1.35)
-        for j, color, device in [(-1, BLUE, "Surge 6.11.0"), (0, INK, "Surge 6.13.0"), (1, RED, "Linux / sing-box")]:
+        for j, color, device in [(-1, BLUE, "Surge 6.12.0"), (0, INK, "Surge 6.13.0"), (1, RED, "Linux / sing-box")]:
             a, b = 505+j*52, 468+j*(52+120*p)
             band(a, b, 314, 956, color, 52, 3)
             x = 924 if cover else -60+1420*smooth(t/3.85)

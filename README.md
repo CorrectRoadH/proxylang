@@ -2,7 +2,7 @@
 
 **不同的设备，同一个代理。**
 
-旧 Mac 的授权停在 Surge 6.11.0，新 Mac 用 6.13.0，Linux 网关跑 sing-box。你想让三台设备访问 `chat.example` 时都走 Edge，内网继续直连。下次换节点，只改一个地方。
+两台 Mac 的授权不同，一台用 Surge 6.12.0，另一台用 6.13.0，Linux 网关跑 sing-box。你想让三台设备访问 `chat.example` 时都走 Edge，内网继续直连。下次换节点，只改一个地方。
 
 **proxylang** 让你用 TypeScript 写一次分流策略，按每台设备的客户端和版本生成配置。三台设备跑同一组用例。如果旧版不支持新节点，构建会指出是哪台设备、哪个节点，并保留上一批配置。
 
@@ -65,7 +65,7 @@ const shared = {
 
 const laptop = defineProfile({
   ...shared,
-  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
 });
 const desktop = defineProfile({
   ...shared,
@@ -99,7 +99,7 @@ npx proxylang build --validation
 
 **为什么直接写 `to: edge`？** 你要的是同一个节点。若改用 `group.auto()`，Surge 的 Smart 和 sing-box 的 URLTest 会各自选节点，命中同一组也可能走不同出口。指向同一节点也不保证服务商分配相同的公网 IP。
 
-**升级一台 Mac。** 只改对应 Profile 的 `target.version`。例如把笔记本升级到 6.12.0 后，它才能和另一台 Mac 共用 VLESS 节点。旧版不支持时，proxylang 会报错，不会跳过节点或替换协议。
+**升级一台 Mac。** 只改对应 Profile 的 `target.version`。笔记本留在 6.12.0，台式机用 6.13.0，两台都能使用示例中的 Trojan 节点。若另有一台 Mac 停在 6.11.0，换用 VLESS 时检查会指出这台设备不支持该协议，上一批配置仍然可用。
 
 **试一次失败。** 把第二条规则的 `to: edge` 改成 `to: outbound.direct`，保留 `expect: edge`，再运行 `npx proxylang check`。三台设备的用例都会失败。改回后重新检查即可。
 

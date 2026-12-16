@@ -41,7 +41,7 @@ test("README routes both Surge releases and Linux to Edge and preserves the batc
     const gateway = JSON.parse(await readFile(join(out, "gateway.json"), "utf8"));
     assert.deepEqual(gateway.route.rules[1].domain_suffix, ["chat.example"]);
     assert.equal(gateway.route.rules[1].outbound, "Edge");
-    await writeFile(file, example.replace("6.11.0", "6.11.9"));
+    await writeFile(file, example.replace("6.12.0", "6.12.9"));
     assert.match(run(1, "build", "--validation"), /TARGET_UNSUPPORTED +target\.version/);
     assert.equal(await readlink(out), first);
     await writeFile(file, example.replace("to: edge", "to: outbound.direct"));

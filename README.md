@@ -1,25 +1,34 @@
 # proxylang
 
-家里好几台设备，有的用 Surge，有的用 sing-box，每台的代理配置都要单独维护。节点和规则改一处，要去好几个文件里同步，漏改了也没人提醒。
+**用 TypeScript 写一份分流规则，给每台设备生成各自的代理配置。**
 
-proxylang 让你用 TypeScript 把这些配置写在一个地方：节点、分组和规则只写一次，每台设备各自挑出口、客户端和设置，最后生成 Surge、sing-box、Mihomo、Stash 能直接用的配置文件。写错了在生成之前就会报错，不会悄悄丢掉一部分配置。
+笔记本用 Surge，家里的 Linux 网关用 sing-box。想让两边的 `chat.example` 都走 AI 分组？在 `proxylang.config.ts` 里改一次，再用同一个测试用例检查两台设备。规则顺序写错、请求走了直连，构建就会停下来。
+
+[![播放 proxylang 演示，查看一条规则如何生成两份配置](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/cover.png)](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4)
+
+[观看演示](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4) · [视频源文件与生成方法](promo/) · [五分钟上手](#五分钟上手) · [命令行](#命令行)
 
 ## 支持哪些客户端
 
-| 软件     | 支持程度 |
-| -------- | -------- |
-| sing-box | 最完整   |
-| Surge    | 较完整   |
-| Mihomo   | 常用功能 |
-| Stash    | 基础     |
+| 客户端   | 平台         | 生成内容               | `group.auto()` |
+| -------- | ------------ | ---------------------- | -------------- |
+| Surge    | macOS、iOS   | 完整配置 `.conf`       | Smart          |
+| sing-box | macOS、Linux | 完整配置或片段 `.json` | URLTest        |
+| Mihomo   | macOS、Linux | 完整配置或片段 `.yaml` | URLTest        |
+| Stash    | macOS        | 仅片段 `.yaml`         | 不支持         |
 
-目前各客户端只支持最新稳定版，使用旧版的设备请先升级客户端。
-
-具体支持哪些平台、版本和功能，见[目标与原生输出](docs/feature/targets/README.md)。
+片段需要合并到已有配置中。每个平台只支持一个精确版本，运行 `npx proxylang targets` 查看当前安装包支持的版本。跨客户端复用前可以对照[能力表](docs/feature/targets/README.md#能力)。
 
 ## 五分钟上手
 
-需要 Node 24（>=24.11.0）或 Node 26。安装 `proxylang`，在项目根目录新建 `proxylang.config.ts`：
+使用 Node.js 24（从 24.11.0 起）或 26。在一个空目录里运行：
+
+```sh
+npm init -y
+npm install proxylang
+```
+
+新建 `proxylang.config.ts`。下面两台设备共用节点、分组、规则和用例，各自指定客户端。网关只生成分流片段，保留你已有的入站和 DNS 设置。
 
 ```ts
 import {
@@ -32,7 +41,6 @@ import {
   match,
   outbound,
   proxy,
-  type Exit,
 } from "proxylang";
 
 const secrets = defineSecrets({
@@ -53,33 +61,46 @@ const ai = defineProxyGroup({
   members: [edge],
 });
 
-const sharedRoutes = (exits: { ai: Exit }) => [
-  defineRoutes({ when: match.domainSuffix("internal.example"), to: outbound.direct }),
-  defineRoutes({ when: match.domainSuffix(["ai.example", "chat.example"]), to: exits.ai }),
-];
-const sharedCases = (exits: { ai: Exit }) => [
-  { name: "AI traffic uses AI", request: { domain: "chat.example" }, expect: exits.ai },
-];
-
-const laptop = defineProfile({
-  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+const shared = {
   proxies: [edge],
   groups: [ai],
-  routes: sharedRoutes({ ai }),
+  routes: [
+    defineRoutes({ when: match.domainSuffix("internal.example"), to: outbound.direct }),
+    defineRoutes({ when: match.domainSuffix("chat.example"), to: ai }),
+  ],
   fallback: outbound.direct,
-  cases: sharedCases({ ai }),
+  cases: [{ name: "Chat uses AI", request: { domain: "chat.example" }, expect: ai }],
+};
+
+const laptop = defineProfile({
+  ...shared,
+  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+});
+const gateway = defineProfile({
+  ...shared,
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  singBox: { mode: "fragment" },
 });
 
-export default defineBuild({ outDir: "generated", profiles: { laptop }, secrets });
+export default defineBuild({ outDir: "generated", profiles: { laptop, gateway }, secrets });
 ```
 
+先检查两台设备，再追踪一个请求，最后用示例密码生成文件：
+
 ```sh
-npm install proxylang
 npx proxylang check
+npx proxylang explain --profile laptop --request '{"domain":"chat.example"}'
 npx proxylang build --validation
 ```
 
-`check` 检查所有设备的配置和测试用例，不读密码，也不写文件。`build --validation` 用假密码生成 `generated/out/laptop.conf`，方便你先看看结果。真正使用时，给 `EDGE_PASSWORD` 设好环境变量，再运行 `npx proxylang build`。生成的文件怎么送到设备上（托管配置、订阅、手动拷贝）由你决定。
+在 `explain` 的结果里可以看到 `chat.example` 命中第二条规则，走 AI 分组。打开 `generated/out/` 对照两个文件：
+
+- `laptop.conf` 是 Surge 完整配置，在 `[Rule]` 里找 `chat.example`。
+- `gateway.json` 是 sing-box 片段，在 `route.rules` 里找同一个域名。
+
+**试一次失败。** 把第二条规则的 `to: ai` 改成 `to: outbound.direct`，保留 `expect: ai`，再运行 `npx proxylang check`。两台设备的用例都会失败。改回后重新检查即可。
+
+示例使用文档保留地址和假密码。实际使用前换成自己的服务器地址，设置环境变量 `EDGE_PASSWORD`，再运行 `npx proxylang build`。生成文件含真实凭据，请勿提交到 Git。配置分发由你负责。
 
 ## 几个基本概念
 
@@ -118,7 +139,7 @@ proxylang 生成配置时不会下载规则集。规则集的下载、更新和�
 
 ## 用测试用例守住分流规则
 
-每个 Profile 可以写 `cases`：给一个请求，写明它应该走哪个出口。`check` 和 `build` 每次都会跑这些用例，有一个不过就不会生成文件。几台设备共用的用例同样写成函数。
+每个 Profile 可以写 `cases`：给一个请求，写明它应该走哪个出口。`check` 和 `build` 每次都会跑这些用例，有一个不过就不会生成文件。共用的用例可以放进数组，各台设备出口不同时再用函数传入出口。
 
 远程规则集里有什么，proxylang 看不到，所以用例里要写明“假设这个请求命中了某个规则集”：
 

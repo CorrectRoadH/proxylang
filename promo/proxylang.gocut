@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "name": "proxylang",
+  "aspect": "16:9",
+  "fps": 30,
+  "media": [
+    {
+      "id": "m1",
+      "path": "media/route.mp4",
+      "name": "route",
+      "duration": 4000000000,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "hasVideo": true,
+      "hasAudio": false,
+      "videoBitrate": 202008
+    },
+    {
+      "id": "m3",
+      "path": "media/share.mp4",
+      "name": "share",
+      "duration": 5000000000,
+      "width": 1280,
+      "height": 720,
+      "fps": 29.999998092651367,
+      "hasVideo": true,
+      "hasAudio": false,
+      "videoBitrate": 127808
+    },
+    {
+      "id": "m5",
+      "path": "media/check.mp4",
+      "name": "check",
+      "duration": 6000000000,
+      "width": 1280,
+      "height": 720,
+      "fps": 29.999998092651367,
+      "hasVideo": true,
+      "hasAudio": false,
+      "videoBitrate": 161551
+    },
+    {
+      "id": "m7",
+      "path": "media/build.mp4",
+      "name": "build",
+      "duration": 6000000000,
+      "width": 1280,
+      "height": 720,
+      "fps": 29.999998092651367,
+      "hasVideo": true,
+      "hasAudio": false,
+      "videoBitrate": 152667
+    },
+    {
+      "id": "m9",
+      "path": "media/start.mp4",
+      "name": "start",
+      "duration": 4000000000,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "hasVideo": true,
+      "hasAudio": false,
+      "videoBitrate": 201170
+    },
+    {
+      "id": "m11",
+      "path": "media/theme.wav",
+      "name": "theme",
+      "duration": 25000000000,
+      "width": 0,
+      "height": 0,
+      "fps": 0,
+      "hasVideo": false,
+      "hasAudio": true,
+      "audioBitrate": 705614
+    }
+  ],
+  "clips": [
+    {
+      "id": "c2",
+      "media": "m1",
+      "in": 0,
+      "out": 4000000000,
+      "adjust": {},
+      "transform": {},
+      "eq": {}
+    },
+    {
+      "id": "c4",
+      "media": "m3",
+      "in": 0,
+      "out": 5000000000,
+      "adjust": {},
+      "transform": {},
+      "eq": {}
+    },
+    {
+      "id": "c6",
+      "media": "m5",
+      "in": 0,
+      "out": 6000000000,
+      "adjust": {},
+      "transform": {},
+      "eq": {}
+    },
+    {
+      "id": "c8",
+      "media": "m7",
+      "in": 0,
+      "out": 6000000000,
+      "adjust": {},
+      "transform": {},
+      "eq": {}
+    },
+    {
+      "id": "c10",
+      "media": "m9",
+      "in": 0,
+      "out": 4000000000,
+      "adjust": {},
+      "transform": {},
+      "eq": {}
+    }
+  ],
+  "spine": {},
+  "music": {
+    "media": "m11",
+    "volume": -8,
+    "fadeIn": 1000000000,
+    "fadeOut": 600000000,
+    "duck": true
+  },
+  "next": 12
+}

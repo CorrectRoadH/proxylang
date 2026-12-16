@@ -9,60 +9,60 @@
       "path": "media/route.mp4",
       "name": "route",
       "duration": 4000000000,
-      "width": 1280,
-      "height": 720,
+      "width": 1920,
+      "height": 1080,
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 202008
+      "videoBitrate": 810664
     },
     {
       "id": "m3",
       "path": "media/share.mp4",
       "name": "share",
       "duration": 5000000000,
-      "width": 1280,
-      "height": 720,
-      "fps": 29.999998092651367,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 127808
+      "videoBitrate": 224118
     },
     {
       "id": "m5",
       "path": "media/check.mp4",
       "name": "check",
       "duration": 6000000000,
-      "width": 1280,
-      "height": 720,
-      "fps": 29.999998092651367,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 161551
+      "videoBitrate": 269427
     },
     {
       "id": "m7",
       "path": "media/build.mp4",
       "name": "build",
       "duration": 6000000000,
-      "width": 1280,
-      "height": 720,
-      "fps": 29.999998092651367,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 152667
+      "videoBitrate": 258471
     },
     {
       "id": "m9",
       "path": "media/start.mp4",
       "name": "start",
       "duration": 4000000000,
-      "width": 1280,
-      "height": 720,
+      "width": 1920,
+      "height": 1080,
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 201170
+      "videoBitrate": 760678
     },
     {
       "id": "m11",

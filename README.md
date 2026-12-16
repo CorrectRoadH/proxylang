@@ -1,12 +1,8 @@
-# proxylang
-
-**用 TypeScript 写一份分流规则，给每台设备生成各自的代理配置。**
-
-笔记本用 Surge，家里的 Linux 网关用 sing-box。想让两边的 `chat.example` 都走 AI 分组？在 `proxylang.config.ts` 里改一次，再用同一个测试用例检查两台设备。规则顺序写错、请求走了直连，构建就会停下来。
-
 [![播放 proxylang 演示，查看一条规则如何生成两份配置](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/cover.png)](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4)
 
-[观看演示](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4) · [视频源文件与生成方法](promo/) · [五分钟上手](#五分钟上手) · [命令行](#命令行)
+**proxylang** 用 TypeScript 管理多台设备的代理配置。笔记本用 Surge，网关用 sing-box，分流规则只写一次。构建前，两台设备都会跑同一组用例，检查请求是否走对出口。
+
+[观看 25 秒演示](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4) · [五分钟上手](#五分钟上手) · [命令行](#命令行) · [视频源文件](promo/)
 
 ## 支持哪些客户端
 

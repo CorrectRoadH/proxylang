@@ -2,7 +2,7 @@
 // @concord-implements docs/feature/targets/README.md
 import { truthPossibilities } from "../model/network.js";
 import { isIP } from "node:net";
-import { targetCatalog } from "./catalog.js";
+import { exactTarget } from "./catalog.js";
 import { nodeIsTcpOnly, validateProxyOptions } from "./proxies.js";
 import { pathsOverlap } from "../model/paths.js";
 import type {
@@ -35,12 +35,7 @@ export function checkTarget(
   const error = (code: string, path: string) =>
     diagnostics.push({ severity: "error", code, path, message: code, target: "profile" });
   const t = model.target;
-  const descriptor = targetCatalog.find(
-    (d) =>
-      d.engine === t.engine &&
-      d.version === t.version &&
-      (d.platforms as readonly string[]).includes(t.platform),
-  );
+  const descriptor = exactTarget(t);
   if (!descriptor) error("UNKNOWN_TARGET", "target");
   const resources = [...model.nodes, ...model.groups, ...model.endpoints];
   const registry = new Map(resources.map((r) => [r.id, r]));

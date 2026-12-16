@@ -10,12 +10,12 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 | `proxylang build [--validation] [--dry-run] [--json]` | 检查后生成并整批发布产物；加 `--dry-run` 仅输出脱敏差异，不写文件 | 是 | `--dry-run` 时否 |
 | `proxylang prune [--keep N] [--dry-run] [--json]` | 清理 `.generations` 中多余的旧批次，始终保留当前活动 `out` 与 `legacy-*` 备份；默认保留最新 5 批 | 否 | `--dry-run` 时否 |
 | `proxylang explain --profile KEY (--request JSON \| --request-file FILE) [--json]` | 求值一个请求在一份 Profile 上的首条命中 | 否 | 否 |
-| `proxylang targets [--json]` | 列出支持的目标，不加载配置 | 否 | 否 |
+| `proxylang targets [--json]` | 每个引擎、平台、版本组合各列一行，不加载配置 | 否 | 否 |
 | `proxylang --help`、`proxylang <命令> --help` | 显示用法，不加载配置 | 否 | 否 |
 
 ## 输出
 
-默认输出给人读的文本，写到 stdout；诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径和源码位置。目标版本不匹配、以及 Surge 高风险/废弃警告也会附带说明文本；同一 Profile 下有多条 `EXTERNAL_RULESET_UNVERIFIED` 警告时，人读输出合并为单行摘要，`--json` 仍保留完整列表。构建缺少秘密时一次性报告全部缺失名称，并在非 `--validation` 模式下提示可使用 `--validation`。
+默认输出给人读的文本，写到 stdout；诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径和源码位置。目标版本不匹配、Surge 节点协议不受支持以及 Surge 高风险/废弃警告也会附带说明文本；同一 Profile 下有多条 `EXTERNAL_RULESET_UNVERIFIED` 警告时，人读输出合并为单行摘要，`--json` 仍保留完整列表。构建缺少秘密时一次性报告全部缺失名称，并在非 `--validation` 模式下提示可使用 `--validation`。
 
 加 `--json` 时 stdout 只有一个 JSON 对象：
 

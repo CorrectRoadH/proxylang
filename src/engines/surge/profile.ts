@@ -12,6 +12,7 @@ import {
 import { nativeNameSchema, isReservedNativeName } from "../../model/names.js";
 import { RenderError } from "../../model/errors.js";
 import { surgeProxy } from "./proxies.js";
+import { exactTarget } from "../../targets/catalog.js";
 import { validateProxyOptions } from "../../targets/proxies.js";
 import type { Diagnostic, Secret } from "../../model/types.js";
 export type SurgeProfileCompilation = {
@@ -109,9 +110,16 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
   };
   const edges = new Map(resources.map((r) => [r.id, [] as string[]]));
   const proxyIds = new Set([...p.nodes, ...tunnels].map((n) => n.id));
+  const descriptor = exactTarget(p.target);
   for (const node of p.nodes) {
-    // Option validation is shared across Surge platforms; the profile target is checked above.
-    validateProxyOptions(node, { id: "profile", engine: "surge" }, diagnostics);
+    if (!descriptor?.protocols.some((protocol) => protocol === node.type))
+      diagnostics.push({
+        severity: "error",
+        code: "PROTOCOL_UNSUPPORTED",
+        path: `proxies.${node.id}`,
+        message: `Surge ${p.target.platform} ${p.target.version} 不支持 ${node.type}`,
+      });
+    else validateProxyOptions(node, { id: "profile", ...p.target }, diagnostics);
     if (node.via) {
       checkPolicy({ ref: node.via }, `proxies.${node.id}.via`);
       edges.get(node.id)!.push(node.via);

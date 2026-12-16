@@ -70,9 +70,8 @@ export function surgeProxy(
       if (node.reality) {
         params.push(`reality-public-key=${node.reality.publicKey}`);
         if (node.reality.shortId) params.push(`reality-short-id=${node.reality.shortId}`);
-        // Preserve the requested Chrome fingerprint when the profile is used on a newer client.
-        if (node.utlsFingerprint === "chrome") params.push("client-fingerprint=chromium-155");
       }
+      if (node.utlsFingerprint === "chrome") params.push("client-fingerprint=chromium-155");
       if (node.transport) {
         params.push("ws=true", `ws-path=${node.transport.path}`);
         if (node.transport.host) params.push(`ws-headers=Host:${node.transport.host}`);

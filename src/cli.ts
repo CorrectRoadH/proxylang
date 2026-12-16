@@ -26,6 +26,7 @@ function print(value: unknown, text?: string) {
 }
 function diagnosticMessage(diagnostic: Diagnostic): string {
   return (diagnostic.code === "TARGET_UNSUPPORTED" && diagnostic.path === "target.version") ||
+    (diagnostic.code === "PROTOCOL_UNSUPPORTED" && diagnostic.message !== diagnostic.code) ||
     diagnostic.code === "SURGE_TUN_INCLUDED_ROUTES_WARNING" ||
     diagnostic.code === "SURGE_IP_REWRITE_REFLECT_DEPRECATED"
     ? `  ${diagnostic.message}`

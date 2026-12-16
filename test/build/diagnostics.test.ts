@@ -22,9 +22,9 @@ const surgeTarget = { engine: "surge", platform: "macos", version: "6.12.0" } as
 const make = (p: Profile, secrets?: ReturnType<typeof defineSecrets>) =>
   checkBuild(defineBuild({ profiles: { one: p }, secrets })).profiles[0]!;
 // @feature docs/feature/targets/README.md#诊断
-test("retired versions identify the latest stable release for the requested platform", () => {
-  for (const [engine, platform, version, latest] of [
-    ["surge", "macos", "6.11.0", "6.12.0"],
+test("unknown versions list exact releases for the requested platform", () => {
+  for (const [engine, platform, version, supported] of [
+    ["surge", "macos", "6.10.0", "6.11.0、6.12.0、6.13.0"],
     ["surge", "ios", "5.23.0", "6.0.0"],
     ["sing-box", "macos", "1.12.0", "1.14.4"],
     ["mihomo", "linux", "1.19.32", "1.19.34"],
@@ -42,7 +42,7 @@ test("retired versions identify the latest stable release for the requested plat
     assert.equal(result.ok, false);
     const diagnostic = result.diagnostics.find((entry) => entry.code === "TARGET_UNSUPPORTED");
     assert.equal(diagnostic?.path, "target.version");
-    assert.ok(diagnostic?.message.includes(`最新稳定版 ${latest}`));
+    assert.equal(diagnostic?.message, `${engine} ${platform} 支持版本：${supported}`);
   }
 });
 // @feature docs/feature/profile/library/README.md#秘密
@@ -475,4 +475,28 @@ test("missing rule-set sources and cross-engine tunnels do not suppress later co
       missing.diagnostics.some((d) => d.code === code),
       JSON.stringify(missing),
     );
+});
+
+// @feature docs/feature/targets/format/surge.md#vless
+test("Surge 6.11 rejects VLESS without rejecting other devices in check", () => {
+  const secrets = defineSecrets({ UUID: { value: "11111111-2222-4333-8444-555555555555" } });
+  const edge = proxy.vless({ id: "edge", server: "192.0.2.1", port: 443, uuid: secrets.UUID });
+  const mac = (version: "6.11.0" | "6.12.0") =>
+    defineProfile({
+      target: { ...surgeTarget, version },
+      proxies: [edge],
+      groups: [],
+      routes: [],
+      fallback: edge,
+    });
+  const result = checkBuild(
+    defineBuild({ secrets, profiles: { old: mac("6.11.0"), current: mac("6.12.0") } }),
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.profiles.find((p) => p.key === "current")?.ok, true);
+  assert.ok(
+    result.profiles
+      .find((p) => p.key === "old")
+      ?.diagnostics.some((d) => d.code === "PROTOCOL_UNSUPPORTED" && d.path === "proxies.edge"),
+  );
 });

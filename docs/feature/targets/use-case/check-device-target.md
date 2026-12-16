@@ -23,6 +23,10 @@
 | 版本写成 `5.21.0` | `TARGET_UNSUPPORTED` 指向 `target.version`，提示只支持 `6.0.0` |
 | 多个问题同时存在 | 一次运行列出全部问题 |
 
+## 两台 Mac 和 Linux 共用出口
+
+将同一 Trojan 节点、指向它的域名规则、未命中时直连和期望命中该节点的用例放进三份 Profile。分别选择 Surge Mac 6.11.0、6.13.0 和 Linux sing-box 1.14.4。运行 check、explain 和 build，三个请求都命中该节点，两份 .conf 和一份 .json 均引用它。把旧 Mac 换成未登记版本再构建，应列出 Mac 的可选版本并保留原批次。
+
 ## 完成判据
 
 check 通过，build 生成的 `.conf` 中，规则顺序与 Profile 路由一致，分组和节点显示的是各自的 `name`。

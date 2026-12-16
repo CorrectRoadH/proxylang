@@ -24,4 +24,4 @@ uv run render.py
 gocut export --height 1080 --normalize --loudness-target -18 --out proxylang.mp4 proxylang.gocut
 ```
 
-检查成片是否有配乐，特别留意第 12 秒从失败切到通过，以及第 15 秒两种输出格式的切换。GoCut 的 `MUTED_SPEECH` 提示来自无声动画，配乐在独立音轨上。
+检查成片是否有配乐，特别留意第 12 秒从失败切到通过，以及第 15 秒开始出现的三份配置。GoCut 的 `MUTED_SPEECH` 提示来自无声动画，配乐在独立音轨上。

@@ -79,10 +79,10 @@ for (const scope of ["module", "commonjs"])
     }
   });
 // @use-case docs/feature/targets/use-case/check-device-target.md
-test("CLI tells authors which stable release replaces a retired target", async () => {
+test("CLI lists all versions for the requested platform", async () => {
   const root = await mkdtemp(join(tmpdir(), "proxylang-cli-"));
   try {
-    await writeFile(join(root, "proxylang.config.ts"), config.replace("6.12.0", "6.11.0"));
+    await writeFile(join(root, "proxylang.config.ts"), config.replace("6.12.0", "6.10.0"));
     for (const args of [
       ["check"],
       ["build", "--validation"],
@@ -92,7 +92,7 @@ test("CLI tells authors which stable release replaces a retired target", async (
       assert.equal(result.status, 1);
       assert.match(
         result.stdout,
-        /TARGET_UNSUPPORTED +target\.version +surge macos 只支持最新稳定版 6\.12\.0/,
+        /TARGET_UNSUPPORTED +target\.version +surge macos 支持版本：6\.11\.0、6\.12\.0、6\.13\.0/,
       );
     }
   } finally {
@@ -107,9 +107,14 @@ test("help and targets do not load config; flags reject repeats and unsupported 
     for (const args of [["--help"], ["check", "--help"], ["targets"], ["targets", "--help"]])
       assert.equal(run(root, args).status, 0);
     const targets = json(root, ["targets"]).result.targets!;
-    assert.equal(targets.length, 7);
+    assert.equal(targets.length, 9);
+    assert.deepEqual(
+      targets.filter((t) => t.engine === "surge" && t.platform === "macos").map((t) => t.version),
+      ["6.11.0", "6.12.0", "6.13.0"],
+    );
     assert.equal(
-      new Set(targets.map(({ engine, platform }) => `${engine}/${platform}`)).size,
+      new Set(targets.map(({ engine, platform, version }) => `${engine}/${platform}/${version}`))
+        .size,
       targets.length,
     );
     assert.ok(

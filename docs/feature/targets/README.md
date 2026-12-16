@@ -7,16 +7,16 @@
 | 引擎 | 平台 | 版本 | 模式 | 产物 |
 | --- | --- | --- | --- | --- |
 | `surge` | `ios` | `6.0.0` | 完整配置 | `.conf` |
-| `surge` | `macos` | `6.12.0` | 完整配置 | `.conf` |
+| `surge` | `macos` | `6.11.0`、`6.12.0`、`6.13.0` | 完整配置 | `.conf` |
 | `sing-box` | `macos`、`linux` | `1.14.4` | `standalone` 或 `fragment` | `.json` |
 | `mihomo` | `macos`、`linux` | `1.19.34` | `standalone` 或 `fragment` | `.yaml` |
 | `stash` | `macos` | `5.0.0` | 只有 `fragment` | `.yaml` |
 
-每个引擎与平台的组合只支持上游最新稳定版。proxylang 跟进稳定版时，在能力目录中登记新版本，同步替换旧版本、生成结果比对及可运行的原生检查。详见[测试架构](../../engineering/testing/README.md)。
+Surge Mac 按设备实际安装的版本选择目标。多台设备可共用节点、路由和用例，各自声明精确版本。升级一台设备无需更改其他 Profile。授权决定用户能安装哪个版本，proxylang 不读取授权信息。其他引擎和平台继续维护单个稳定版。加入目标须同步验证生成结果和可用的原生检查，见[测试架构](../../engineering/testing/README.md)。
 
-不在表中的组合报 `TARGET_UNSUPPORTED`。引擎与平台已支持但版本不匹配时，诊断在 `target.version` 说明唯一支持的版本。更新客户端后，把 Profile 的 `target.version` 改成诊断给出的版本。
+引擎、平台和版本必须同时匹配。未知平台报 `TARGET_UNSUPPORTED`，未知版本在 `target.version` 列出该平台的所有支持值，不选择近似版本。若需要相同节点，路由和用例直接引用该节点。自动分组只保证选中分组，客户端可能选择不同成员。
 
-`fragment` 只生成出站、分组、路由和规则集定义，供作者合并进自己已有的配置；入站、系统接管和 DNS 由宿主配置负责。fragment 不能包含需要宿主之外资源的声明，例如 listener、TUN、endpoint、`cacheFile`。
+Surge Mac 6.11.0 不支持 VLESS，引用该协议的 Profile 报 `PROTOCOL_UNSUPPORTED`，整个批次不发布。6.12.0 起可用 VLESS。差异依据 [Surge Mac 发布记录](https://www.nssurge.com/mac/latest/appcast-signed.xml)。
 
 ## 能力
 
@@ -24,7 +24,7 @@
 
 | 能力 | Surge | sing-box | Mihomo | Stash |
 | --- | --- | --- | --- | --- |
-| 协议 | http、trojan、anytls、hysteria2、shadowsocks、vmess、vless | 同列协议，VLESS 扩展见输出页 | 同列协议，VLESS 为 TCP-only | 同列协议，VLESS 为 TCP-only |
+| 协议 | http、trojan、anytls、hysteria2、shadowsocks、vmess、vless（Mac 6.11.0 除外） | 同列协议，VLESS 扩展见输出页 | 同列协议，VLESS 为 TCP-only | 同列协议，VLESS 为 TCP-only |
 | 分组算法 | select、Smart | select、urltest | select、urltest | select |
 | `group.auto()` | Smart | urltest | urltest | 不支持 |
 | 分组成员中的隧道 | select 与 Smart 可以包含 Surge 隧道 | standalone 的 select 可以包含 Tailscale endpoint | 无隧道 | 无隧道 |

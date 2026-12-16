@@ -25,7 +25,7 @@ import { engineChecks as singBoxChecks } from "../engines/sing-box/check.js";
 import { engineChecks as mihomoChecks } from "../engines/mihomo/check.js";
 import { engineChecks as stashChecks } from "../engines/stash/check.js";
 import { checkTarget } from "../targets/check.js";
-import { targetCatalog } from "../targets/catalog.js";
+import { platformTargets } from "../targets/catalog.js";
 export type PreparedProfile = {
   engine: Profile["target"]["engine"];
   selections: readonly Selection[];
@@ -67,10 +67,8 @@ export function prepareProfile(
       profile: key,
       origin: d.origin ?? diagnosticOrigin(p, d.path),
     });
-    const supportedTarget = targetCatalog.find(
-      (d) => d.engine === engine && (d.platforms as readonly string[]).includes(p.target.platform),
-    );
-    if (supportedTarget?.version !== p.target.version)
+    const candidates = platformTargets(p.target);
+    if (!candidates.some((d) => d.version === p.target.version))
       return {
         engine,
         selections,
@@ -83,9 +81,9 @@ export function prepareProfile(
             code: "TARGET_UNSUPPORTED",
             profile: key,
             origin: originOf(p),
-            path: supportedTarget ? "target.version" : "target",
-            message: supportedTarget
-              ? `${engine} ${p.target.platform} 只支持最新稳定版 ${supportedTarget.version}`
+            path: candidates.length ? "target.version" : "target",
+            message: candidates.length
+              ? `${engine} ${p.target.platform} 支持版本：${candidates.map((d) => d.version).join("、")}`
               : "Unsupported exact target",
           },
         ],

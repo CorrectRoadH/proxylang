@@ -79,8 +79,12 @@ export function validateProxyOptions(
       unsupported("transport", "Surge VLESS REALITY 不支持 WebSocket");
     if (node.reality && tls?.skipCertVerify === true)
       unsupported("tls.skipCertVerify", "Surge REALITY 由握手验证服务端");
-    if (node.utlsFingerprint && !node.reality)
-      unsupported("utlsFingerprint", "此 Surge 版本仅在 REALITY 使用 Chrome 指纹");
+    if (
+      node.utlsFingerprint &&
+      !node.reality &&
+      !(target.platform === "macos" && target.version === "6.13.0" && tls)
+    )
+      unsupported("utlsFingerprint", "普通 TLS 的 Chrome 指纹需要 Surge Mac 6.13.0");
     if (tls?.alpn && (node.reality || tls.alpn.some((value) => !/^[A-Za-z0-9._/-]+$/.test(value))))
       unsupported("tls.alpn", "Surge VLESS ALPN 必须能安全编码，且仅适用于普通 TLS");
   }

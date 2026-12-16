@@ -1,6 +1,15 @@
 // @concord-file
 // @concord-implements docs/feature/targets/README.md
 import { deepFreeze } from "../model/schema.js";
+const surge = {
+  engine: "surge",
+  autoGroup: "surge-smart",
+  protocols: ["hysteria2", "trojan", "http", "socks5", "anytls", "shadowsocks", "vmess", "vless"],
+  endpoints: [],
+  groups: ["select", "surge-smart", "surge-fallback"],
+  nativeRuleSets: ["rule-set", "domain-set"],
+  dns: "general",
+} as const;
 export const targetCatalog = deepFreeze([
   {
     engine: "sing-box",
@@ -13,28 +22,15 @@ export const targetCatalog = deepFreeze([
     nativeRuleSets: ["source", "binary"],
     dns: "typed",
   },
+  { ...surge, platforms: ["ios"], version: "6.0.0" },
   {
-    engine: "surge",
-    version: "6.0.0",
-    autoGroup: "surge-smart",
-    platforms: ["ios"],
-    protocols: ["hysteria2", "trojan", "http", "socks5", "anytls", "shadowsocks", "vmess", "vless"],
-    endpoints: [],
-    groups: ["select", "surge-smart", "surge-fallback"],
-    nativeRuleSets: ["rule-set", "domain-set"],
-    dns: "general",
-  },
-  {
-    engine: "surge",
-    version: "6.12.0",
-    autoGroup: "surge-smart",
+    ...surge,
     platforms: ["macos"],
-    protocols: ["hysteria2", "trojan", "http", "socks5", "anytls", "shadowsocks", "vmess", "vless"],
-    endpoints: [],
-    groups: ["select", "surge-smart", "surge-fallback"],
-    nativeRuleSets: ["rule-set", "domain-set"],
-    dns: "general",
+    version: "6.11.0",
+    protocols: surge.protocols.filter((p) => p !== "vless"),
   },
+  { ...surge, platforms: ["macos"], version: "6.12.0" },
+  { ...surge, platforms: ["macos"], version: "6.13.0" },
   {
     engine: "mihomo",
     version: "1.19.34",
@@ -58,3 +54,23 @@ export const targetCatalog = deepFreeze([
     dns: "external",
   },
 ] as const);
+
+type Descriptor = (typeof targetCatalog)[number];
+type PublicTarget<D extends Descriptor> = D extends Descriptor
+  ? {
+      readonly engine: D["engine"];
+      readonly platform: D["platforms"][number];
+      readonly version: D["version"];
+    }
+  : never;
+export type CatalogTarget = PublicTarget<Descriptor>;
+
+export function platformTargets(target: { engine: string; platform: string }) {
+  return targetCatalog.filter(
+    (d) =>
+      d.engine === target.engine && (d.platforms as readonly string[]).includes(target.platform),
+  );
+}
+export function exactTarget(target: { engine: string; platform: string; version: string }) {
+  return platformTargets(target).find((d) => d.version === target.version);
+}

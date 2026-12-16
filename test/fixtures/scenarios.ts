@@ -50,7 +50,9 @@ export type Scenario = {
 };
 export const scenarios: Scenario[] = [];
 for (const [engine, version, platforms, modes] of [
-  ["surge", "6.12.0", ["macos"], ["standalone"]],
+  ...(["6.11.0", "6.12.0", "6.13.0"] as const).map(
+    (version) => ["surge", version, ["macos"], ["standalone"]] as const,
+  ),
   ["surge", "6.0.0", ["ios"], ["standalone"]],
   ["sing-box", "1.14.4", ["macos", "linux"], ["standalone", "fragment"]],
   ["mihomo", "1.19.34", ["macos", "linux"], ["standalone", "fragment"]],
@@ -122,27 +124,32 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
           password: pass,
         }),
       ),
-      ...(["vmess", "vless"] as const).flatMap((type) =>
-        [false, true].map((ws) =>
-          proxy[type]({
-            id: `${type}-${ws ? "ws" : "tcp"}`,
-            server: "192.0.2.15",
-            port: 443,
-            uuid: secret("TEST_UUID"),
-            tls: {
-              serverName: "tls.example.com",
-              ...(s.engine === "surge" && type === "vless" && !ws
-                ? { alpn: ["h2", "http/1.1"], skipCertVerify: false }
+      ...(["vmess", "vless"] as const)
+        .filter((type) => type !== "vless" || s.engine !== "surge" || s.version !== "6.11.0")
+        .flatMap((type) =>
+          [false, true].map((ws) =>
+            proxy[type]({
+              id: `${type}-${ws ? "ws" : "tcp"}`,
+              server: "192.0.2.15",
+              port: 443,
+              uuid: secret("TEST_UUID"),
+              ...(s.engine === "surge" && s.version === "6.13.0" && type === "vless" && !ws
+                ? { utlsFingerprint: "chrome" as const }
                 : {}),
-            },
-            ...(ws
-              ? { transport: { type: "ws" as const, path: "/proxy", host: "ws.example.com" } }
-              : {}),
-          }),
+              tls: {
+                serverName: "tls.example.com",
+                ...(s.engine === "surge" && type === "vless" && !ws
+                  ? { alpn: ["h2", "http/1.1"], skipCertVerify: false }
+                  : {}),
+              },
+              ...(ws
+                ? { transport: { type: "ws" as const, path: "/proxy", host: "ws.example.com" } }
+                : {}),
+            }),
+          ),
         ),
-      ),
     ];
-    if (s.engine === "surge") {
+    if (s.engine === "surge" && s.version !== "6.11.0") {
       const reality = proxy.vless({
         id: "vless-reality",
         server: "192.0.2.16",

@@ -1,6 +1,6 @@
 # Surge Profile 设置与隧道
 
-目标为 macOS 6.12.0 与 iOS 6.0.0。`surge` 是普通严格对象，接受 `general`、`extraGeneral`、`hosts`、`managed`、`ipRewrite`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
+支持的 macOS 和 iOS 版本见[目标目录](../../targets/README.md#支持的目标)。`surge` 是普通严格对象，接受 `general`、`extraGeneral`、`hosts`、`managed`、`ipRewrite`。节点和隧道列入 Profile 的 `proxies`；分组、路由和 fallback 使用对象引用。
 
 ## General 与 Host
 

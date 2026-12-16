@@ -92,27 +92,24 @@ def frame(scene, t, cover=False):
         if closing:
             text(72, 308, "npm install proxylang", 42, BLUE, "code")
         else:
-            text(72, 308, "一份规则，两台设备。", 45, INK, "cn")
+            text(72, 308, "不同设备，同一个代理。", 45, INK, "cn")
         if cover:
             disk(1122, 95, 57, INK)
             d.polygon([(1108*S,71*S),(1108*S,119*S),(1149*S,95*S)], PAPER)
         else:
             mark(1062, 90, 104, INK)
         p = 1 if cover else smooth((t+.12)/1.35)
-        for j, color in [(-1, BLUE), (1, RED)]:
-            a, b = 510+j*52, 510+j*(52+179*p)
-            if j > 0:
-                b -= 128*p
-            band(a, b, 350, 1030, color, 104)
-            x = 1100 if cover else -60+1420*smooth(t/3.85)
-            stop(x, path(x,a,b,350,1030), 39)
+        for j, color, device in [(-1, BLUE, "Surge 6.11.0"), (0, INK, "Surge 6.13.0"), (1, RED, "Linux / sing-box")]:
+            a, b = 505+j*52, 468+j*(52+120*p)
+            band(a, b, 314, 956, color, 52, 3)
+            x = 924 if cover else -60+1420*smooth(t/3.85)
+            stop(x, path(x,a,b,314,956), 25)
+            if p == 1:
+                text(968, b-45, device, 35)
         if not closing:
-            text(73, 386, "chat.example", 31, INK, "code")
-        if p == 1:
-            text(1003, 207, "Surge", 42)
-            text(1003, 539, "sing-box", 42)
+            text(73, 392, "chat.example", 31, INK, "code")
     elif scene == 1:
-        text(65, 143, "只写一次。", 86, PAPER, "cn")
+        text(65, 143, "共用一个节点。", 86, PAPER, "cn")
         text(938, 139, "proxylang.config.ts", 24, PAPER, "code")
         y = 345
         text(67, y, "chat.example", 147, PAPER)
@@ -120,18 +117,18 @@ def frame(scene, t, cover=False):
         band(418, 418, 0, 1, PAPER, 16, 1, x)
         stop(x,418,30,RED)
         text(73, 525, 'when: match.domainSuffix("chat.example"),', 36, PAPER, "code")
-        text(73, 592, "to: ai,", 36, PAPER, "code")
+        text(73, 592, "to: edge,", 36, PAPER, "code")
         if t > 2.3:
             disk(1118, 267, 94*smooth((t-2.3)/.48), PAPER)
         if t > 2.72:
-            text(1066, 298, "AI", 94, BLUE)
+            text(1057, 283, "Edge", 55, BLUE)
     elif scene == 2:
         fixed = t >= 3
         color = "#9dff98" if fixed else "#ff6942"
         text(69, 113, "npx proxylang check", 31, PAPER, "code")
-        text(70, 213, "改回 AI，两台设备都通过。" if fixed else "走了直连，检查失败。", 52, PAPER, "cn")
-        text(63, 390, "AI" if fixed else "DIRECT", 180, color)
-        text(945, 377, "expect: ai", 37, PAPER, "code")
+        text(70, 213, "改回 Edge，三台设备都通过。" if fixed else "走了直连，检查失败。", 52, PAPER, "cn")
+        text(63, 390, "Edge" if fixed else "DIRECT", 180, color)
+        text(898, 377, "expect: edge", 37, PAPER, "code")
         y = 473 if fixed else 610
         band(550, y, 333, 810, color, 88)
         p = smooth((t%3)/2.1)
@@ -145,27 +142,24 @@ def frame(scene, t, cover=False):
                 if fixed:
                     pts = [(x-22,y),(x-6,y+16),(x+23,y-17)]
                 d.line([(u*S,v*S) for u,v in pts],INK,11)
-        text(70, 671, "2 passed" if fixed else "2 failed", 30, color, "code")
+        text(70, 671, "3 passed" if fixed else "3 failed", 30, color, "code")
     else:
-        text(65, 116, "一次构建，两份配置。", 65, INK, "cn")
+        text(65, 116, "三份配置，同一出口。", 61, INK, "cn")
         text(756, 112, "npx proxylang build --validation", 25, INK, "code")
         for j, color, name, line in [
-            (-1, BLUE, "laptop.conf", "DOMAIN-SUFFIX,chat.example,AI"),
-            (1, RED, "gateway.json", '"domain_suffix": ["chat.example"]'),
+            (-1, BLUE, "laptop.conf", "DOMAIN-SUFFIX,chat.example,Edge"),
+            (0, INK, "desktop.conf", "DOMAIN-SUFFIX,chat.example,Edge"),
+            (1, RED, "gateway.json", '"outbound": "Edge"'),
         ]:
-            y = 392+j*139
-            band(392+j*34, y, 35, 310, color, 68, end=405)
+            y = 400+j*172
+            band(400+j*52, y, 35, 310, color, 52, 3, end=405)
             p = smooth((t-.45*(j+1))/1.3)
             x = -35+440*p
-            stop(x,path(x,392+j*34,y,35,310),32)
-            offset = 60*(1-p)
-            if p < .15:
-                continue
-            text(471+offset, y+14, name, 92)
-            progress = smooth((t-1.1-.45*(j+1))/1.65)
-            text(475+offset, y+79, line[:round(len(line)*progress)], 29, INK, "code")
-            if j == 1 and progress == 1:
-                text(475+offset, y+120, '"outbound": "AI"', 29, INK, "code")
+            stop(x,path(x,400+j*52,y,35,310),27)
+            if p > .15:
+                text(471+60*(1-p), y+14, name, 78)
+                progress = smooth((t-1.1-.45*(j+1))/1.65)
+                text(475, y+65, line[:round(len(line)*progress)], 29, INK, "code")
     # Carry the next shot's background through the cut.
     if not cover and scene < 4:
         wipe = smooth((t-SHOTS[scene][1]+.33)/.33)

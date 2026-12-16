@@ -14,7 +14,7 @@
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 810664
+      "videoBitrate": 670810
     },
     {
       "id": "m3",
@@ -26,7 +26,7 @@
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 224118
+      "videoBitrate": 236373
     },
     {
       "id": "m5",
@@ -38,7 +38,7 @@
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 269427
+      "videoBitrate": 281477
     },
     {
       "id": "m7",
@@ -50,7 +50,7 @@
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 258471
+      "videoBitrate": 241891
     },
     {
       "id": "m9",
@@ -62,7 +62,7 @@
       "fps": 30,
       "hasVideo": true,
       "hasAudio": false,
-      "videoBitrate": 760678
+      "videoBitrate": 624036
     },
     {
       "id": "m11",

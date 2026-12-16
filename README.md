@@ -1,6 +1,10 @@
-[![播放 proxylang 演示，查看一条规则如何生成两份配置](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/cover.png)](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4)
+[![播放 proxylang 演示，查看两版 Surge 和 Linux 如何共用代理](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/cover.png)](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4)
 
-**proxylang** 用 TypeScript 管理多台设备的代理配置。笔记本用 Surge，网关用 sing-box，分流规则只写一次。构建前，两台设备都会跑同一组用例，检查请求是否走对出口。
+**不同的设备，同一个代理。**
+
+旧 Mac 的授权停在 Surge 6.11.0，新 Mac 用 6.13.0，Linux 网关跑 sing-box。你想让三台设备访问 `chat.example` 时都走 Edge，内网继续直连。下次换节点，只改一个地方。
+
+**proxylang** 让你用 TypeScript 写一次分流策略，按每台设备的客户端和版本生成配置。三台设备跑同一组用例。如果旧版不支持新节点，构建会指出是哪台设备、哪个节点，并保留上一批配置。
 
 [观看 25 秒演示](https://raw.githubusercontent.com/CorrectRoadH/proxylang/main/promo/proxylang.mp4) · [五分钟上手](#五分钟上手) · [命令行](#命令行) · [视频源文件](promo/)
 
@@ -13,7 +17,7 @@
 | Mihomo   | macOS、Linux | 完整配置或片段 `.yaml` | URLTest        |
 | Stash    | macOS        | 仅片段 `.yaml`         | 不支持         |
 
-片段需要合并到已有配置中。每个平台只支持一个精确版本，运行 `npx proxylang targets` 查看当前安装包支持的版本。跨客户端复用前可以对照[能力表](docs/feature/targets/README.md#能力)。
+片段需要合并到已有配置中。Surge Mac 支持 6.11.0、6.12.0 和 6.13.0 共存。请填写实际安装的版本，运行 `npx proxylang targets` 查看当前安装包支持的版本。跨客户端复用前可以对照[能力表](docs/feature/targets/README.md#能力)。
 
 ## 五分钟上手
 
@@ -24,16 +28,14 @@ npm init -y
 npm install proxylang
 ```
 
-新建 `proxylang.config.ts`。下面两台设备共用节点、分组、规则和用例，各自指定客户端。网关只生成分流片段，保留你已有的入站和 DNS 设置。
+新建 `proxylang.config.ts`。下面三台设备共用节点、规则和用例，各自指定客户端。网关只生成分流片段，保留你已有的入站和 DNS 设置。
 
 ```ts
 import {
   defineBuild,
   defineProfile,
-  defineProxyGroup,
   defineRoutes,
   defineSecrets,
-  group,
   match,
   outbound,
   proxy,
@@ -50,27 +52,24 @@ const edge = proxy.trojan({
   port: 443,
   password: secrets.EDGE_PASSWORD,
 });
-const ai = defineProxyGroup({
-  id: "ai",
-  name: "AI",
-  algorithm: group.auto(),
-  members: [edge],
-});
-
 const shared = {
   proxies: [edge],
-  groups: [ai],
+  groups: [],
   routes: [
     defineRoutes({ when: match.domainSuffix("internal.example"), to: outbound.direct }),
-    defineRoutes({ when: match.domainSuffix("chat.example"), to: ai }),
+    defineRoutes({ when: match.domainSuffix("chat.example"), to: edge }),
   ],
   fallback: outbound.direct,
-  cases: [{ name: "Chat uses AI", request: { domain: "chat.example" }, expect: ai }],
+  cases: [{ name: "Chat uses Edge", request: { domain: "chat.example" }, expect: edge }],
 };
 
 const laptop = defineProfile({
   ...shared,
-  target: { engine: "surge", platform: "macos", version: "6.12.0" },
+  target: { engine: "surge", platform: "macos", version: "6.11.0" },
+});
+const desktop = defineProfile({
+  ...shared,
+  target: { engine: "surge", platform: "macos", version: "6.13.0" },
 });
 const gateway = defineProfile({
   ...shared,
@@ -78,10 +77,14 @@ const gateway = defineProfile({
   singBox: { mode: "fragment" },
 });
 
-export default defineBuild({ outDir: "generated", profiles: { laptop, gateway }, secrets });
+export default defineBuild({
+  outDir: "generated",
+  profiles: { laptop, desktop, gateway },
+  secrets,
+});
 ```
 
-先检查两台设备，再追踪一个请求，最后用示例密码生成文件：
+先检查三台设备，再追踪一个请求，最后用示例密码生成文件：
 
 ```sh
 npx proxylang check
@@ -89,12 +92,16 @@ npx proxylang explain --profile laptop --request '{"domain":"chat.example"}'
 npx proxylang build --validation
 ```
 
-在 `explain` 的结果里可以看到 `chat.example` 命中第二条规则，走 AI 分组。打开 `generated/out/` 对照两个文件：
+在 `explain` 的结果里可以看到 `chat.example` 命中第二条规则，走 Edge 节点。打开 `generated/out/` 对照三个文件：
 
-- `laptop.conf` 是 Surge 完整配置，在 `[Rule]` 里找 `chat.example`。
+- `laptop.conf` 和 `desktop.conf` 是两版 Surge 的完整配置，在 `[Rule]` 里找 `chat.example`。
 - `gateway.json` 是 sing-box 片段，在 `route.rules` 里找同一个域名。
 
-**试一次失败。** 把第二条规则的 `to: ai` 改成 `to: outbound.direct`，保留 `expect: ai`，再运行 `npx proxylang check`。两台设备的用例都会失败。改回后重新检查即可。
+**为什么直接写 `to: edge`？** 你要的是同一个节点。若改用 `group.auto()`，Surge 的 Smart 和 sing-box 的 URLTest 会各自选节点，命中同一组也可能走不同出口。指向同一节点也不保证服务商分配相同的公网 IP。
+
+**升级一台 Mac。** 只改对应 Profile 的 `target.version`。例如把笔记本升级到 6.12.0 后，它才能和另一台 Mac 共用 VLESS 节点。旧版不支持时，proxylang 会报错，不会跳过节点或替换协议。
+
+**试一次失败。** 把第二条规则的 `to: edge` 改成 `to: outbound.direct`，保留 `expect: edge`，再运行 `npx proxylang check`。三台设备的用例都会失败。改回后重新检查即可。
 
 示例使用文档保留地址和假密码。实际使用前换成自己的服务器地址，设置环境变量 `EDGE_PASSWORD`，再运行 `npx proxylang build`。生成文件含真实凭据，请勿提交到 Git。配置分发由你负责。
 
@@ -159,6 +166,8 @@ const cases = [
 链式代理：先建好中转分组，再把它传给节点。
 
 ```ts
+import { defineProxyGroup, group } from "proxylang";
+
 const relay = defineProxyGroup({
   id: "relay",
   name: "Relay",

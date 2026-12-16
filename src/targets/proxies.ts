@@ -1,4 +1,5 @@
 import type { ProxyNode, Target, Diagnostic } from "../model/types.js";
+import { surgeCapabilities } from "./surge.js";
 export { nodeIsTcpOnly } from "../model/protocols.js";
 export function validateProxyOptions(
   node: ProxyNode,
@@ -82,9 +83,17 @@ export function validateProxyOptions(
     if (
       node.utlsFingerprint &&
       !node.reality &&
-      !(target.platform === "macos" && target.version === "6.13.0" && tls)
+      !(
+        tls &&
+        (target.platform === "macos" || target.platform === "ios") &&
+        target.version &&
+        surgeCapabilities(target.platform, target.version).clientFingerprint
+      )
     )
-      unsupported("utlsFingerprint", "普通 TLS 的 Chrome 指纹需要 Surge Mac 6.13.0");
+      unsupported(
+        "utlsFingerprint",
+        "Chrome 指纹需要启用 TLS 并使用 Surge Mac 6.13.0 或 iOS 6.1.0 及以上版本",
+      );
     if (tls?.alpn && (node.reality || tls.alpn.some((value) => !/^[A-Za-z0-9._/-]+$/.test(value))))
       unsupported("tls.alpn", "Surge VLESS ALPN 必须能安全编码，且仅适用于普通 TLS");
   }

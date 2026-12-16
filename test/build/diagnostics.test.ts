@@ -24,8 +24,8 @@ const make = (p: Profile, secrets?: ReturnType<typeof defineSecrets>) =>
 // @feature docs/feature/targets/README.md#诊断
 test("unknown versions list exact releases for the requested platform", () => {
   for (const [engine, platform, version, supported] of [
-    ["surge", "macos", "6.10.0", "6.11.0、6.12.0、6.13.0"],
-    ["surge", "ios", "5.23.0", "6.0.0"],
+    ["surge", "macos", "6.10.1", "6.9.1、6.10.0、6.11.0、6.12.0、6.13.0"],
+    ["surge", "ios", "6.2.0", "5.22.0、5.23.0、6.0.0、6.1.0"],
     ["sing-box", "macos", "1.12.0", "1.14.4"],
     ["mihomo", "linux", "1.19.32", "1.19.34"],
     ["stash", "macos", "4.2.1", "5.0.0"],
@@ -499,4 +499,35 @@ test("Surge 6.11 rejects VLESS without rejecting other devices in check", () => 
       .find((p) => p.key === "old")
       ?.diagnostics.some((d) => d.code === "PROTOCOL_UNSUPPORTED" && d.path === "proxies.edge"),
   );
+});
+
+// @feature docs/feature/targets/format/surge.md#vless
+test("VLESS and explicit TLS fingerprints have distinct Mac and iOS release boundaries", () => {
+  const secrets = defineSecrets({ UUID: { value: "11111111-2222-4333-8444-555555555555" } });
+  for (const [target, expected] of [
+    [{ engine: "surge", platform: "ios", version: "5.23.0" }, "PROTOCOL_UNSUPPORTED"],
+    [{ engine: "surge", platform: "ios", version: "6.0.0" }, "PROXY_OPTION_UNSUPPORTED"],
+    [{ engine: "surge", platform: "ios", version: "6.1.0" }, undefined],
+    [{ engine: "surge", platform: "macos", version: "6.11.0" }, "PROTOCOL_UNSUPPORTED"],
+    [{ engine: "surge", platform: "macos", version: "6.12.0" }, "PROXY_OPTION_UNSUPPORTED"],
+    [{ engine: "surge", platform: "macos", version: "6.13.0" }, undefined],
+  ] as const) {
+    const edge = proxy.vless({
+      id: "edge",
+      server: "192.0.2.1",
+      port: 443,
+      uuid: secrets.UUID,
+      tls: { serverName: "tls.example.com" },
+      utlsFingerprint: "chrome",
+    });
+    const result = make(
+      defineProfile({ target, proxies: [edge], groups: [], routes: [], fallback: edge }),
+      secrets,
+    );
+    assert.equal(result.ok, expected === undefined, JSON.stringify(result.diagnostics));
+    assert.deepEqual(
+      result.diagnostics.map((d) => d.code),
+      expected ? [expected] : [],
+    );
+  }
 });

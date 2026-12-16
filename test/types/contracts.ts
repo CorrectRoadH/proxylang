@@ -113,6 +113,9 @@ proxy.http({
 // @ts-expect-error exact versions only
 const badTarget: Target = { engine: "surge", platform: "macos", version: "0.0.0" };
 void badTarget;
+// @ts-expect-error a listed Mac version cannot be used on iOS
+const wrongSurgePlatform: Target = { engine: "surge", platform: "ios", version: "6.13.0" };
+void wrongSurgePlatform;
 // @ts-expect-error Stash only supports macOS
 const badPlatform: Target = { engine: "stash", platform: "linux", version: "5.0.0" };
 void badPlatform;

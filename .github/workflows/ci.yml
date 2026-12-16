@@ -116,6 +116,8 @@ jobs:
             codesign --verify --strict "$dir/Surge.app"
             test "$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$dir/Surge.app/Contents/Info.plist")" = "$version"
           }
+          prepare_surge 6.9.1 12290-fb384eba25d82267269116bf821f4643 0b99014d5137b814ecec94479af42f4f1fe1f958151cf54a9215fe73829627dd
+          prepare_surge 6.10.0 12500-79b87792e2bd345e064c2d473790b404 a53ba83fa7c35229145fc064f324defedc6ae161cd1173d57e634523a4104890
           prepare_surge 6.11.0 12800-409443249acdd5276ff2795a76e06044 e6e1c4f28068b1eeea9a227377e926be962c3dfb5d11ba8f2e89a9d5b30629c9
           prepare_surge 6.12.0 12900-4cd13c6603b4e8f631f5c2687239c783 d53fa540e638644a071c93985ea57285a46fcf38f36b57855f886cba43019e03
           prepare_surge 6.13.0 13100-2c6be12d19335cd162d8d4118371a045 71256fc3d4355fafe95a73e3431d5275e6d91207e6d6467bf20abec2b54c2333

@@ -146,3 +146,53 @@ test("Surge check warns on tun-included-routes and deprecated IP Rewrite reflect
     false,
   );
 });
+
+// @feature docs/feature/targets/format/surge.md#ip-rewrite
+test("IP Rewrite eligibility and reflect removal are independent per device", async () => {
+  const outDir = await mkdtemp(join(tmpdir(), "proxylang-version-"));
+  try {
+    for (const target of [
+      { engine: "surge", platform: "ios", version: "5.22.0" },
+      { engine: "surge", platform: "macos", version: "6.9.1" },
+    ] as const) {
+      const profile = defineProfile({ ...base, target, surge: { ipRewrite: rules } });
+      const result = checkBuild(defineBuild({ profiles: { profile } }));
+      assert.equal(result.ok, false);
+      assert.deepEqual(
+        result.profiles[0]?.diagnostics.map((d) => [d.code, d.path]),
+        [["TARGET_UNSUPPORTED", "surge.ipRewrite"]],
+      );
+    }
+    const phone = defineProfile({
+      ...base,
+      target: { engine: "surge", platform: "ios", version: "6.1.0" },
+      surge: { ipRewrite: rules },
+    });
+    const mac = (ipRewrite: readonly (typeof rules)[number][]) =>
+      defineProfile({
+        ...base,
+        target: { engine: "surge", platform: "macos", version: "6.13.0" },
+        surge: { ipRewrite },
+      });
+    const publish = (desktop: ReturnType<typeof mac>) =>
+      runBuild(defineBuild({ outDir, profiles: { phone, desktop } }));
+    const good = await publish(mac([rules[1], rules[2]]));
+    assert.equal(good.published, true);
+    const output = join(outDir, "out", "desktop.conf");
+    const previous = await readFile(output, "utf8");
+    assert.match(previous, /10\.7\.0\.0\/24 = reject/);
+    const failed = await publish(mac(rules));
+    assert.equal(failed.published, false);
+    assert.equal(failed.check!.profiles.find((p) => p.key === "phone")?.ok, true);
+    assert.deepEqual(
+      failed
+        .check!.profiles.find((p) => p.key === "desktop")
+        ?.diagnostics.filter((d) => d.code === "SURGE_IP_REWRITE_REFLECT_REMOVED")
+        .map((d) => d.path),
+      ["surge.ipRewrite[0].action", "surge.ipRewrite[3].action"],
+    );
+    assert.equal(await readFile(output, "utf8"), previous);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});

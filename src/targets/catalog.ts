@@ -1,6 +1,7 @@
 // @concord-file
 // @concord-implements docs/feature/targets/README.md
 import { deepFreeze } from "../model/schema.js";
+import { surgeCapabilities, surgeVersions } from "./surge.js";
 const surge = {
   engine: "surge",
   autoGroup: "surge-smart",
@@ -10,6 +11,19 @@ const surge = {
   nativeRuleSets: ["rule-set", "domain-set"],
   dns: "general",
 } as const;
+function surgeTargets<P extends keyof typeof surgeVersions>(platform: P) {
+  return surgeVersions[platform].map(
+    (version: (typeof surgeVersions)[P][number]) =>
+      ({
+        ...surge,
+        platforms: [platform],
+        version,
+        protocols: surgeCapabilities(platform, version).vless
+          ? surge.protocols
+          : surge.protocols.filter((p) => p !== "vless"),
+      }) as const,
+  );
+}
 export const targetCatalog = deepFreeze([
   {
     engine: "sing-box",
@@ -22,15 +36,8 @@ export const targetCatalog = deepFreeze([
     nativeRuleSets: ["source", "binary"],
     dns: "typed",
   },
-  { ...surge, platforms: ["ios"], version: "6.0.0" },
-  {
-    ...surge,
-    platforms: ["macos"],
-    version: "6.11.0",
-    protocols: surge.protocols.filter((p) => p !== "vless"),
-  },
-  { ...surge, platforms: ["macos"], version: "6.12.0" },
-  { ...surge, platforms: ["macos"], version: "6.13.0" },
+  ...surgeTargets("ios"),
+  ...surgeTargets("macos"),
   {
     engine: "mihomo",
     version: "1.19.34",

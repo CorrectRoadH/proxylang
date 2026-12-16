@@ -1,6 +1,6 @@
 # Surge 原生输出
 
-Surge macOS 6.11.0、6.12.0、6.13.0 与 iOS 6.0.0 生成 UTF-8 `.conf`。托管行在文件开头，随后按声明编码 General、Proxy、Proxy Group、Rule、Host 和隧道 section。macOS 可用同版本的 `surge-cli --check` 检查配置，iOS 使用生成结果比对与设备验收。
+[目录中的 Surge Mac 与 iOS 目标](../README.md#支持的目标) 生成 UTF-8 `.conf`。托管行在文件开头，随后按声明编码 General、Proxy、Proxy Group、Rule、Host 和隧道 section。macOS 可用同版本的 `surge-cli --check` 检查配置，iOS 使用生成结果比对与设备验收。
 
 ## 名字与引用
 
@@ -18,11 +18,11 @@ select 编码 `select`，Smart 编码 `smart`，成员按声明顺序，不插�
 
 ## VLESS
 
-macOS 6.11.0 不支持该协议。下列规则适用于 macOS 6.12.0、6.13.0 和 iOS 6.0.0。
+VLESS 需 macOS 6.12.0 或 iOS 6.0.0 起。
 
 `proxy.vless()` 将 UUID 秘密编为 `username`，默认使用 RAW，或用 `ws=true`、`ws-path`、可选的 `ws-headers=Host:…` 编码 WebSocket。显式 TLS 使用 `tls=true`、`sni`、可选的 `skip-cert-verify` 与 `alpn`。ALPN 标识须能安全写入参数，多项用双引号包住并以逗号连接。
 
-REALITY 仅支持 RAW。它用 `reality-public-key` 启用 TLS，使用 `sni` 和 `reality-short-id`，由 REALITY 握手验证服务端。REALITY 接受 `tls.skipCertVerify: false`，由原生握手验证服务端。声明 `tls.skipCertVerify: true` 或显式 ALPN 报 `PROXY_OPTION_UNSUPPORTED`。iOS 6.0.0 和 macOS 6.12.0 的 REALITY 默认使用 Chrome ClientHello。带 `utlsFingerprint: "chrome"` 的 REALITY 额外输出 `client-fingerprint=chromium-155`，让使用同一配置的 iOS 6.1.0+ 和 macOS 6.13.0+ 继续使用 Chrome。macOS 6.12.0 的原生检查接受此参数；iOS 6.0.0 的参数兼容性由设备验收覆盖。普通 TLS 上显式声明 Chrome 指纹仅在 macOS 6.13.0 支持，输出同一参数。其他版本或未启用 TLS 时报错。RAW 上显式 Vision 编码为 `flow=xtls-rprx-vision`。
+REALITY 仅支持 RAW。它用 `reality-public-key` 启用 TLS，使用 `sni` 和 `reality-short-id`，由 REALITY 握手验证服务端。REALITY 接受 `tls.skipCertVerify: false`，由原生握手验证服务端。声明 `tls.skipCertVerify: true` 或显式 ALPN 报 `PROXY_OPTION_UNSUPPORTED`。iOS 6.0.0 和 macOS 6.12.0 的 REALITY 默认使用 Chrome ClientHello。带 `utlsFingerprint: "chrome"` 的 REALITY 额外输出 `client-fingerprint=chromium-155`，让使用同一配置的 iOS 6.1.0+ 和 macOS 6.13.0+ 继续使用 Chrome。macOS 6.12.0 的原生检查接受此参数；iOS 6.0.0 的参数兼容性由设备验收覆盖。普通 TLS 上显式声明 Chrome 指纹需 macOS 6.13.0 或 iOS 6.1.0 起，输出同一参数。其他版本或未启用 TLS 时报错。RAW 上显式 Vision 编码为 `flow=xtls-rprx-vision`。
 
 Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样的原生策略，`packetaddr` 报 `PROXY_OPTION_UNSUPPORTED`。VLESS 可直接被 UDP 路由或默认出口引用，前置链路仍须满足 UDP 检查。协议字段依据 [Surge VLESS 手册](https://manual.nssurge.com/policies/vless.html) 和[各版本发布说明](surge-versions.md)。
 
@@ -36,7 +36,7 @@ Surge 原生使用 XUDP，省略 `packetEncoding` 或声明 `xudp` 生成同样�
 
 ## IP Rewrite {#ip-rewrite}
 
-非空 `surge.ipRewrite` 在 General 后生成 `[IP Rewrite]` 段，每项按数组顺序输出为 `<target> = <action>`。空数组和省略字段均不生成该段。`tun-included-routes` 在 General 中按顺序以逗号和空格分隔各 CIDR。声明方式见 [Surge Profile 契约](../../profile/library/surge.md#ip-rewrite)。检查阶段对 `tun-included-routes` 发出 `SURGE_TUN_INCLUDED_ROUTES_WARNING` 警告，对 `[IP Rewrite]` 的 `reflect` 动作发出 `SURGE_IP_REWRITE_REFLECT_DEPRECATED` 警告（Surge iOS 6.2.0+ / macOS 6.13.0+ 已移除 `reflect`），两项警告均不阻断编译。
+非空 `surge.ipRewrite` 在 General 后生成 `[IP Rewrite]` 段，每项按数组顺序输出为 `<target> = <action>`。空数组和省略字段均不生成该段。`tun-included-routes` 在 General 中按顺序以逗号和空格分隔各 CIDR。声明方式见 [Surge Profile 契约](../../profile/library/surge.md#ip-rewrite)。检查阶段对 `tun-included-routes` 发出 `SURGE_TUN_INCLUDED_ROUTES_WARNING` 警告。Mac 6.10.0 和 iOS 5.23.0 之前的非空规则报 `TARGET_UNSUPPORTED`。支持 `reflect` 时保留 `SURGE_IP_REWRITE_REFLECT_DEPRECATED` 警告。Mac 6.13.0 或 iOS 6.2.0 起，`reflect` 报 `SURGE_IP_REWRITE_REFLECT_REMOVED`，定位到每条规则的 action 并阻止整批发布。其他动作不受影响。
 
 ## DNS 与隧道
 

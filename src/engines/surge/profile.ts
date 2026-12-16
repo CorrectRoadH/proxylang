@@ -12,6 +12,7 @@ import {
 import { nativeNameSchema, isReservedNativeName } from "../../model/names.js";
 import { RenderError } from "../../model/errors.js";
 import { surgeProxy } from "./proxies.js";
+import { surgeCapabilities } from "../../targets/surge.js";
 import { exactTarget } from "../../targets/catalog.js";
 import { validateProxyOptions } from "../../targets/proxies.js";
 import type { Diagnostic, Secret } from "../../model/types.js";
@@ -70,13 +71,34 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
     );
   }
   const p: SurgeProfileInput = deepFreeze(parsed.data);
-  if (p.ipRewrite?.length) {
-    const [minMajor, minMinor] =
-      p.target.platform === "ios" ? ([5, 23] as const) : ([6, 10] as const);
-    const [major = NaN, minor = NaN] = p.target.version.split(".").map(Number);
-    if (!(major > minMajor || (major === minMajor && minor >= minMinor)))
-      error("TARGET_UNSUPPORTED", "surge.ipRewrite");
-  }
+  const capabilities = surgeCapabilities(p.target.platform, p.target.version);
+  if (p.ipRewrite?.length && !capabilities.ipRewrite)
+    diagnostics.push({
+      severity: "error",
+      code: "TARGET_UNSUPPORTED",
+      path: "surge.ipRewrite",
+      message: "IP Rewrite 需要 Surge Mac 6.10.0 或 iOS 5.23.0 及以上版本",
+    });
+  else
+    for (const [i, rule] of (p.ipRewrite ?? []).entries()) {
+      if (rule.action !== "reflect") continue;
+      const path = `surge.ipRewrite[${i}].action`;
+      diagnostics.push(
+        capabilities.reflectRemoved
+          ? {
+              severity: "error",
+              code: "SURGE_IP_REWRITE_REFLECT_REMOVED",
+              path,
+              message: `Surge ${p.target.platform} ${p.target.version} 会忽略 reflect，请移除此规则并检查后续匹配`,
+            }
+          : {
+              severity: "warning",
+              code: "SURGE_IP_REWRITE_REFLECT_DEPRECATED",
+              path,
+              message: "升级到 Surge Mac 6.13.0 或 iOS 6.2.0 后 reflect 将失效",
+            },
+      );
+    }
   const tunnels = p.tunnels ?? [];
   const resources = [...p.nodes, ...tunnels, ...p.groups];
   if (resources.length > 1000) error("RESOURCE_LIMIT");
@@ -209,16 +231,6 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
       path: "surge.general.tun-included-routes",
       message: "Surge warns against configuring tun-included-routes unless explicitly required.",
     });
-  for (const [i, rule] of (p.ipRewrite ?? []).entries()) {
-    if (rule.action === "reflect")
-      diagnostics.push({
-        severity: "warning",
-        code: "SURGE_IP_REWRITE_REFLECT_DEPRECATED",
-        path: `surge.ipRewrite[${i}].action`,
-        message:
-          "Surge removed [IP Rewrite] reflect in iOS 6.2.0+ and macOS 6.13.0+; remove it unless targeting older clients.",
-      });
-  }
   const result: SurgeProfileCompilation = deepFreeze({
     ok: true,
     artifactKind: "surge-profile",

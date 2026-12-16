@@ -20,7 +20,7 @@
 | Profile 合法 | 这份 Profile 显示通过，列出每个 `group.auto()` 与规则集的选择 |
 | 路由用了 `match.processName` | `CONDITION_UNSUPPORTED`，带路由序号与源码位置 |
 | VLESS 节点声明 `packetEncoding: "packetaddr"` | `PROXY_OPTION_UNSUPPORTED`，指向节点的 `packetEncoding` |
-| 版本写成 `5.21.0` | `TARGET_UNSUPPORTED` 指向 `target.version`，提示只支持 `6.0.0` |
+| 版本写成 `5.21.0` | `TARGET_UNSUPPORTED` 指向 `target.version`，列出 `5.22.0`、`5.23.0`、`6.0.0` 和 `6.1.0` |
 | 多个问题同时存在 | 一次运行列出全部问题 |
 
 ## 两台 Mac 和 Linux 共用出口

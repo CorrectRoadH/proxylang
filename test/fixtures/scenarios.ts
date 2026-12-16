@@ -1,3 +1,4 @@
+import { surgeVersions, surgeCapabilities } from "../../src/targets/surge.js";
 import {
   defineProfile,
   defineProxyGroup,
@@ -50,10 +51,8 @@ export type Scenario = {
 };
 export const scenarios: Scenario[] = [];
 for (const [engine, version, platforms, modes] of [
-  ...(["6.11.0", "6.12.0", "6.13.0"] as const).map(
-    (version) => ["surge", version, ["macos"], ["standalone"]] as const,
-  ),
-  ["surge", "6.0.0", ["ios"], ["standalone"]],
+  ...surgeVersions.macos.map((version) => ["surge", version, ["macos"], ["standalone"]] as const),
+  ...surgeVersions.ios.map((version) => ["surge", version, ["ios"], ["standalone"]] as const),
   ["sing-box", "1.14.4", ["macos", "linux"], ["standalone", "fragment"]],
   ["mihomo", "1.19.34", ["macos", "linux"], ["standalone", "fragment"]],
   ["stash", "5.0.0", ["macos"], ["fragment"]],
@@ -98,6 +97,10 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
   const groups = [] as ReturnType<typeof defineProxyGroup>[];
   let extensions: Record<string, unknown> = {};
   if (s.scene === "protocols") {
+    const caps =
+      s.engine === "surge" && s.platform !== "linux"
+        ? surgeCapabilities(s.platform, s.version)
+        : undefined;
     const all = [
       proxy.http({
         id: "http",
@@ -125,7 +128,7 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
         }),
       ),
       ...(["vmess", "vless"] as const)
-        .filter((type) => type !== "vless" || s.engine !== "surge" || s.version !== "6.11.0")
+        .filter((type) => type !== "vless" || s.engine !== "surge" || caps?.vless)
         .flatMap((type) =>
           [false, true].map((ws) =>
             proxy[type]({
@@ -133,7 +136,7 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
               server: "192.0.2.15",
               port: 443,
               uuid: secret("TEST_UUID"),
-              ...(s.engine === "surge" && s.version === "6.13.0" && type === "vless" && !ws
+              ...(s.engine === "surge" && caps?.clientFingerprint && type === "vless" && !ws
                 ? { utlsFingerprint: "chrome" as const }
                 : {}),
               tls: {
@@ -149,7 +152,7 @@ export function scenarioDefinition(s: Scenario): ProfileDefinition {
           ),
         ),
     ];
-    if (s.engine === "surge" && s.version !== "6.11.0") {
+    if (s.engine === "surge" && caps?.vless) {
       const reality = proxy.vless({
         id: "vless-reality",
         server: "192.0.2.16",

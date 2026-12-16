@@ -19,7 +19,7 @@
 | Mihomo   | macOS、Linux | 完整配置或片段 `.yaml` | URLTest        |
 | Stash    | macOS        | 仅片段 `.yaml`         | 不支持         |
 
-片段需要合并到已有配置中。Surge Mac 支持 6.11.0、6.12.0 和 6.13.0 共存。请填写实际安装的版本，运行 `npx proxylang targets` 查看当前安装包支持的版本。跨客户端复用前可以对照[能力表](docs/feature/targets/README.md#能力)。
+片段需要合并到已有配置中。Surge Mac 和 iOS 都可以在同一次构建中指定多个版本。请填写实际安装的版本，运行 `npx proxylang targets` 查看当前安装包支持的版本。跨客户端复用前可以对照[能力表](docs/feature/targets/README.md#能力)。
 
 ## 五分钟上手
 

@@ -1,11 +1,13 @@
 // @concord-file
 // @concord-implements docs/feature/profile/library/README.md
 export * from "./authoring/index.js";
-export { runBuild, checkBuild, explainProfile } from "./build/index.js";
+export { runBuild, checkBuild, explainProfile, pruneGenerations } from "./build/index.js";
 export type {
   BuildDefinition,
   CheckResult,
   BuildResult,
+  PruneOptions,
+  PruneResult,
   ProfileDiff,
   DiffLine,
   Selection,

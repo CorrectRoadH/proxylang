@@ -78,3 +78,26 @@ type BuildResult = {
 ```
 
 先执行与 `checkBuild` 相同的检查，失败时 `published: false`、`exitCode: 1`，不读秘密。检查通过后读取秘密、渲染全部 Profile，再按[批次发布](architecture.md)写入。`dryRun: true` 时跳过发布与锁目录，直接对照活动目录 `out` 生成脱敏后的 `diff` 并返回 `code: "DRY_RUN"`、`published: false`、`exitCode: 0`。没有 `outDir` 时返回 `OUTPUT_DIRECTORY_REQUIRED`。
+
+## `pruneGenerations`
+
+```ts
+pruneGenerations(
+  definition: BuildDefinition,
+  options?: { keep?: number; dryRun?: boolean },
+): Promise<PruneResult>
+```
+
+```ts
+type PruneResult = {
+  ok: boolean;
+  exitCode: 0 | 1;
+  code: string;
+  active?: string;             // 当前活动 out 指向的 generation ID（如有）
+  kept: readonly string[];     // 保留的受管 generation ID
+  removed: readonly string[];  // 删除（或 dryRun 下计划删除）的受管 generation ID
+  skippedLegacy: readonly string[]; // 跳过的 legacy-* 备份目录
+};
+```
+
+清理 `outDir/.generations` 中多余的受管 UUID 批次目录，不读取秘密。`keep` 默认 `5`，必须为 `>= 1` 的安全整数，否则返回 `INVALID_PRUNE_OPTIONS`。始终优先保留当前活动 `out` 指向的 generation，再按修改时间倒序保留最新共计 `keep` 个批次；`legacy-*` 备份目录与非受管条目始终跳过。`dryRun: true` 时不获取 `.build-lock`、不删文件，返回 `code: "DRY_RUN"`；正常清理时复用 `.build-lock`，锁被占用返回 `OUTPUT_LOCKED`。没有 `outDir` 时返回 `OUTPUT_DIRECTORY_REQUIRED`。

@@ -8,6 +8,7 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 | --- | --- | --- | --- |
 | `proxylang check [--json]` | 检查全部 Profile 与路由案例 | 否 | 否 |
 | `proxylang build [--validation] [--dry-run] [--json]` | 检查后生成并整批发布产物；加 `--dry-run` 仅输出脱敏差异，不写文件 | 是 | `--dry-run` 时否 |
+| `proxylang prune [--keep N] [--dry-run] [--json]` | 清理 `.generations` 中多余的旧批次，始终保留当前活动 `out` 与 `legacy-*` 备份；默认保留最新 5 批 | 否 | `--dry-run` 时否 |
 | `proxylang explain --profile KEY (--request JSON \| --request-file FILE) [--json]` | 求值一个请求在一份 Profile 上的首条命中 | 否 | 否 |
 | `proxylang targets [--json]` | 列出支持的目标，不加载配置 | 否 | 否 |
 | `proxylang --help`、`proxylang <命令> --help` | 显示用法，不加载配置 | 否 | 否 |
@@ -22,6 +23,7 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 | --- | --- |
 | `check` | `checkBuild` 的结果 |
 | `build` | `runBuild` 的结果 |
+| `prune` | `pruneGenerations` 的结果 |
 | `explain` | `explainProfile` 的结果，加上 `profile` 字段 |
 | `targets` | `{ "targets": [{ "engine", "platform", "version", "modes", "artifact" }] }` |
 
@@ -55,8 +57,8 @@ check failed: 1 profile, 1 case
 
 | 退出码 | 含义 |
 | --- | --- |
-| 0 | `check` 通过；`build` 已发布并完成清理，或 `--dry-run` 完成差异对比；`explain` 得到结果，包括 `indeterminate` |
-| 1 | 参数错误、配置加载失败、检查失败、案例失败、请求无效，或 `build` 未发布 |
+| 0 | `check` 通过；`build` 已发布并完成清理，或 `--dry-run` 完成差异对比；`prune` 完成清理或预览；`explain` 得到结果，包括 `indeterminate` |
+| 1 | 参数错误、配置加载失败、检查失败、案例失败、请求无效，`prune` 失败，或 `build` 未发布 |
 | 2 | `build` 已发布新产物，但清理旧批次失败（`PUBLISHED_CLEANUP_FAILED`）；或者需要人工恢复（`PUBLISH_RECOVERY_REQUIRED`） |
 
 ## 错误

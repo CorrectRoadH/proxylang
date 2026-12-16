@@ -60,6 +60,19 @@ function human(value: unknown): string {
         : "";
     return `${humanCheck(result.check)}${diffText}\n${result.code}${secretText}${result.hint ? "\n" + result.hint : ""}`;
   }
+  if ("kept" in value && "removed" in value && "code" in value) {
+    const r = value as {
+      ok: boolean;
+      code: string;
+      kept: readonly string[];
+      removed: readonly string[];
+      skippedLegacy: readonly string[];
+    };
+    if (!r.ok) return r.code;
+    const action = r.code === "DRY_RUN" ? "would remove" : "removed";
+    const legacy = r.skippedLegacy.length ? ` (skipped legacy: ${r.skippedLegacy.length})` : "";
+    return `kept: ${r.kept.length}, ${action}: ${r.removed.length}${legacy}\n${r.code}`;
+  }
   if ("targets" in value)
     return (
       value as {
@@ -155,6 +168,7 @@ function failure(code: string, detail: object = {}): number {
 const usage = [
   "proxylang check [--json]",
   "proxylang build [--validation] [--dry-run] [--json]",
+  "proxylang prune [--keep N] [--dry-run] [--json]",
   "proxylang explain --profile KEY (--request JSON | --request-file FILE) [--json]",
   "proxylang targets [--json]",
 ];
@@ -229,7 +243,7 @@ async function main(args: string[]): Promise<number> {
     return 0;
   }
   if (
-    ["check", "build", "explain", "targets"].includes(command) &&
+    ["check", "build", "prune", "explain", "targets"].includes(command) &&
     rest.length === 1 &&
     ["--help", "-h"].includes(rest[0]!)
   ) {
@@ -238,16 +252,24 @@ async function main(args: string[]): Promise<number> {
     );
     return 0;
   }
-  if (!["check", "build", "explain", "targets"].includes(command))
+  if (!["check", "build", "prune", "explain", "targets"].includes(command))
     return failure("INVALID_ARGUMENTS");
   for (let i = 0; i < rest.length; i++) {
     const option = rest[i]!;
     if (
       option === "--json" ||
-      (command === "build" && (option === "--validation" || option === "--dry-run"))
+      (command === "build" && (option === "--validation" || option === "--dry-run")) ||
+      (command === "prune" && option === "--dry-run")
     ) {
       if (flags.has(option)) return failure("INVALID_ARGUMENTS");
       flags.add(option);
+    } else if (command === "prune" && option === "--keep") {
+      const value = rest[++i];
+      if (!value || !/^[1-9]\d*$/.test(value) || options.has(option))
+        return failure("INVALID_ARGUMENTS");
+      const parsed = Number(value);
+      if (!Number.isSafeInteger(parsed) || parsed < 1) return failure("INVALID_ARGUMENTS");
+      options.set(option, value);
     } else if (
       command === "explain" &&
       ["--profile", "--request", "--request-file"].includes(option)
@@ -323,11 +345,20 @@ async function main(args: string[]): Promise<number> {
     }
     if (definition.outDir !== undefined)
       definition = sdk.defineBuild({ ...definition, outDir: resolve(root, definition.outDir) });
-    const { checkBuild, runBuild } = sdk;
+    const { checkBuild, runBuild, pruneGenerations } = sdk;
     if (command === "check") {
       const checked = checkBuild(definition);
       print(checked);
       return checked.ok ? 0 : 1;
+    }
+    if (command === "prune") {
+      const keepRaw = options.get("--keep");
+      const pruned = await pruneGenerations(definition, {
+        ...(keepRaw !== undefined ? { keep: Number(keepRaw) } : {}),
+        dryRun: flags.has("--dry-run"),
+      });
+      print(pruned);
+      return pruned.exitCode;
     }
     if (command === "explain") {
       const checked = checkBuild(definition);

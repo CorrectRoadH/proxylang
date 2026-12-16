@@ -13,10 +13,11 @@ import { prepareProfile, renderPrepared } from "./plans.js";
 import { pathsOverlap } from "../model/paths.js";
 import { preflightSecrets, secretReader, secretFailure } from "./secrets.js";
 import { publishProfiles, SurgePublishError } from "./publish.js";
+import { pruneOutputDirectory, type PruneOptions, type PruneResult } from "./prune.js";
 import { diffProfiles, type DiffLine, type ProfileDiff } from "./diff.js";
 import { RenderError } from "../model/errors.js";
 export { defineBuild } from "../authoring/build.js";
-export type { BuildDefinition, DiffLine, ProfileDiff };
+export type { BuildDefinition, DiffLine, ProfileDiff, PruneOptions, PruneResult };
 export type { Origin } from "../model/identity.js";
 export type { Selection };
 export type CheckResult = {
@@ -177,6 +178,42 @@ export async function runBuild(
     };
   }
 }
+export async function pruneGenerations(
+  definition: BuildDefinition,
+  options: PruneOptions = {},
+): Promise<PruneResult> {
+  if (kindOf(definition) !== "build") throw new ProfileDefinitionError("INVALID_BUILD_DEFINITION");
+  const keep = options.keep ?? 5;
+  const dryRun = options.dryRun ?? false;
+  if (
+    Object.keys(options).some((k) => k !== "keep" && k !== "dryRun") ||
+    typeof keep !== "number" ||
+    !Number.isSafeInteger(keep) ||
+    keep < 1 ||
+    typeof dryRun !== "boolean"
+  ) {
+    return {
+      ok: false,
+      exitCode: 1,
+      code: "INVALID_PRUNE_OPTIONS",
+      kept: [],
+      removed: [],
+      skippedLegacy: [],
+    };
+  }
+  if (definition.outDir === undefined) {
+    return {
+      ok: false,
+      exitCode: 1,
+      code: "OUTPUT_DIRECTORY_REQUIRED",
+      kept: [],
+      removed: [],
+      skippedLegacy: [],
+    };
+  }
+  return pruneOutputDirectory(definition.outDir, { keep, dryRun });
+}
+
 export { definitionDiagnostic } from "../model/definitions.js";
 export { targetCatalog } from "../targets/catalog.js";
 

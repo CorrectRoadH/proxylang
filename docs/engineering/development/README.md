@@ -10,7 +10,7 @@
 
 ## 工具链
 
-项目使用 Node 24（>=24.11.0 且 <25）或 Node 26（>=26.0.0 且 <27）、Vite+ 1.7.0 与 npm 锁文件。工具配置统一在 vite.config.ts；不并发运行会重写 dist 的构建任务。
+项目使用 Node 24（>=24.11.0 且 <25）或 Node 26（>=26.15.1 且 <27）、Vite+ 1.7.0 与 npm 锁文件。工具配置统一在 vite.config.ts；不并发运行会重写 dist 的构建任务。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -31,7 +31,7 @@
 
 ## CI
 
-CI 在 Ubuntu/macOS 与 Node 24.11.0、当前 Node 24、Node 26.0.0 和当前 Node 26 矩阵执行冻结安装、verify 和 CLI 示例检查/构建。隔离安装验收启用 npm engine-strict，确保实际发布包接受对应运行时，并执行 ESM/CJS 配置的 CLI check、build 和 explain。示例只使用保留地址、TEST_* 名字与假值。秘密扫描检查 Git 历史，输出必须脱敏。
+CI 在 Ubuntu/macOS 与 Node 24.11.0、当前 Node 24、Node 26.15.1 矩阵执行冻结安装、verify 和 CLI 示例检查/构建。隔离安装验收启用 npm engine-strict，确保实际发布包接受对应运行时，并执行 ESM/CJS 配置的 CLI check、build 和 explain。示例只使用保留地址、TEST_* 名字与假值。秘密扫描检查 Git 历史，输出必须脱敏。
 
 原生检查下载目标版本的 sing-box、Mihomo 与 Surge macOS，核对 SHA-256 后在隔离环境检查。sing-box endpoint 检查要求 with_tailscale 且不创建身份目录，fragment 检查使用最小宿主配置。sing-box 的空缓存启动回归使用本机回环 DNS 与 HTTP。Surge iOS 与 Stash 由生成结果比对与使用方验收覆盖。
 

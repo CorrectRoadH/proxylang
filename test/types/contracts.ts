@@ -311,7 +311,7 @@ const realIpProfile = defineProfile({
   groups: [],
   routes: [],
   fallback: outbound.direct,
-  realIp: [["*.local"], "350124.xyz"],
+  realIp: [["*.local"], "internal.example"],
 });
 const flattenedRealIp: readonly string[] = realIpProfile.realIp;
 void flattenedRealIp;

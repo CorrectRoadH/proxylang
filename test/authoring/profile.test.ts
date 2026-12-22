@@ -486,11 +486,11 @@ test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks 
   const profile = defineProfile({
     ...input,
     realIp: [
-      ["*.local", "350124.xyz"],
-      ["*.350124.xyz", "350124.XYZ", "stun.*"],
+      ["*.local", "internal.example"],
+      ["*.internal.example", "INTERNAL.EXAMPLE", "stun.*"],
     ],
   });
-  assert.deepEqual(profile.realIp, ["*.local", "350124.xyz", "*.350124.xyz", "stun.*"]);
+  assert.deepEqual(profile.realIp, ["*.local", "internal.example", "*.internal.example", "stun.*"]);
   assert.ok(Object.isFrozen(profile.realIp));
   assert.deepEqual(defineProfile(input).realIp, []);
 
@@ -499,7 +499,7 @@ test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks 
     () =>
       defineProfile({
         ...input,
-        realIp: ["350124.xyz"],
+        realIp: ["internal.example"],
         surge: { general: { "always-real-ip": ["*.local"] } },
       }),
     "REAL_IP_CONFLICT",
@@ -530,8 +530,8 @@ test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks 
     ...input,
     groups: [autoHidden],
     realIp: [
-      ["*.local", "350124.xyz"],
-      ["*.350124.xyz", "350124.XYZ", "stun.*"],
+      ["*.local", "internal.example"],
+      ["*.internal.example", "INTERNAL.EXAMPLE", "stun.*"],
     ],
   });
   const dir = mkdtempSync(path.join(tmpdir(), "proxylang-realip-"));
@@ -542,7 +542,10 @@ test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks 
     );
     assert.equal(built.published, true);
     const content = readFileSync(path.join(built.active!, "surge.conf"), "utf8");
-    assert.match(content, /^always-real-ip = \*\.local, 350124\.xyz, \*\.350124\.xyz, stun\.\*$/m);
+    assert.match(
+      content,
+      /^always-real-ip = \*\.local, internal\.example, \*\.internal\.example, stun\.\*$/m,
+    );
     assert.match(content, /^Auto Hidden = smart, edge, hidden=true, category=ops$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -555,7 +558,7 @@ test("realIp flattens, deduplicates, lowers to Surge always-real-ip, and checks 
     groups: [],
     routes: [],
     fallback: n,
-    realIp: ["350124.xyz", "*.350124.xyz"],
+    realIp: ["internal.example", "*.internal.example"],
   };
   assert.equal(
     check({
@@ -599,11 +602,11 @@ test("all flattened Profile lists are readonly arrays and SDK-created elements r
   const profile = defineProfile({
     ...input,
     dns: [[rule]],
-    realIp: [["*.local"], "350124.xyz"],
+    realIp: [["*.local"], "internal.example"],
     cases: [[{ name: "example", request: {}, expect: input.proxies[0]! }]],
   });
   assert.equal(profile.dns[0], rule);
-  assert.deepEqual(profile.realIp, ["*.local", "350124.xyz"]);
+  assert.deepEqual(profile.realIp, ["*.local", "internal.example"]);
   assert.equal(profile.routes[0], input.routes[0]);
   for (const array of [
     profile.proxies,

@@ -8,9 +8,9 @@
 
 ## 步骤
 
-1. 自动选择的分组写 `algorithm: group.auto()`；某个分组必须固定用 Surge Smart 时，写 `surge.smart()`，并只在 Surge 设备上使用它。{#declare-algorithm}
-2. 远程规则集用 `ruleSet({ id, surge: {...}, singBox: {...} })` 声明一次，路由引用这个对象。{#declare-rule-set}
-3. 运行 `proxylang check`。{#check}
+1. 自动选择的分组写 `algorithm: group.auto()`；某个分组必须固定用 Surge Smart 时，写 `surge.smart()`，并只在 Surge 设备上使用它。 {#declare-algorithm}
+2. 远程规则集用 `ruleSet({ id, surge: {...}, singBox: {...} })` 声明一次，路由引用这个对象。 {#declare-rule-set}
+3. 运行 `proxylang check`。 {#check}
 
 ## 结果
 

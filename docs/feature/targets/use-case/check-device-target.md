@@ -8,10 +8,10 @@
 
 ## 步骤
 
-1. 运行 `proxylang check`。{#check}
-2. 阅读输出中这份 Profile 的诊断和 `selections`。{#read-result}
-3. 根据诊断修正 Profile，重复第 1 步直到通过。{#fix}
-4. 运行 `proxylang build`，在输出目录的 `out/` 中打开这台设备的 `.conf`。{#build}
+1. 运行 `proxylang check`。 {#check}
+2. 阅读输出中这份 Profile 的诊断和 `selections`。 {#read-result}
+3. 根据诊断修正 Profile，重复第 1 步直到通过。 {#fix}
+4. 运行 `proxylang build`，在输出目录的 `out/` 中打开这台设备的 `.conf`。 {#build}
 
 ## 结果
 

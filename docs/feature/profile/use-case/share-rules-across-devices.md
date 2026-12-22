@@ -8,10 +8,10 @@
 
 ## 步骤
 
-1. 在规则模块中写一个函数，参数是它需要的出口，例如 `(exits: { ai: Exit; home: Exit })`，返回 `defineRoutes` 创建的路由片段。{#write-shared-routes}
-2. 写一个按设备生成分组的函数，接收设备自己的隧道，返回包含 `home` 在内的分组对象。{#bind-exits}
-3. 每台设备调用 `defineProfile`：`groups` 列出这些分组，`routes` 用这些分组调用共享规则函数；设备例外的路由放在共享片段前后。{#compose-device}
-4. 运行 `proxylang check`。{#check}
+1. 在规则模块中写一个函数，参数是它需要的出口，例如 `(exits: { ai: Exit; home: Exit })`，返回 `defineRoutes` 创建的路由片段。 {#write-shared-routes}
+2. 写一个按设备生成分组的函数，接收设备自己的隧道，返回包含 `home` 在内的分组对象。 {#bind-exits}
+3. 每台设备调用 `defineProfile`：`groups` 列出这些分组，`routes` 用这些分组调用共享规则函数；设备例外的路由放在共享片段前后。 {#compose-device}
+4. 运行 `proxylang check`。 {#check}
 
 ## 结果
 

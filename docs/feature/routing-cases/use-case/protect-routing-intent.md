@@ -8,10 +8,10 @@
 
 ## 步骤
 
-1. 用 `proxylang explain --profile <key> --request '<json>'` 查看一个请求当前首条命中哪条路由。{#explain}
-2. 结果为 `indeterminate` 时，按 `needs` 在请求里补充规则集假设、`ip` 或 `asn`，再运行一次。{#add-assumption}
-3. 把请求、假设和期望出口写进 Profile 的 `cases`；多台设备共用的案例写成以出口为参数的函数。{#write-case}
-4. 运行 `proxylang check`。{#check}
+1. 用 `proxylang explain --profile <key> --request '<json>'` 查看一个请求当前首条命中哪条路由。 {#explain}
+2. 结果为 `indeterminate` 时，按 `needs` 在请求里补充规则集假设、`ip` 或 `asn`，再运行一次。 {#add-assumption}
+3. 把请求、假设和期望出口写进 Profile 的 `cases`；多台设备共用的案例写成以出口为参数的函数。 {#write-case}
+4. 运行 `proxylang check`。 {#check}
 
 ## 结果
 

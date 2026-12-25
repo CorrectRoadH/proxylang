@@ -633,6 +633,7 @@ test("SHADOWED_ROUTE warns on strictly shadowed top-level atomic routes without 
       url: "https://rules.example.com/a.json",
       format: "source",
       intervalSeconds: 86400,
+      resolve: true,
     },
     mihomo: {
       url: "https://rules.example.com/a.yaml",

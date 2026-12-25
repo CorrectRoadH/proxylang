@@ -138,8 +138,19 @@ export function inspectProfile(
   };
   const tailscaleDnsDefaults = new Map<object, boolean>();
   profile.dns?.forEach((rule, i) => {
-    if (typeof rule.server === "string") return;
-    const { endpoint, acceptDefaultResolvers = false } = rule.server;
+    const server = rule.server;
+    if (typeof server === "string") return;
+    if (!("endpoint" in server)) {
+      if (server.length > 1 && profile.target.engine === "sing-box")
+        error(
+          "DNS_UNSUPPORTED",
+          `dns[${i}].server`,
+          rule,
+          "Multiple DNS servers per rule are not supported by sing-box",
+        );
+      return;
+    }
+    const { endpoint, acceptDefaultResolvers = false } = server;
     const path = `dns[${i}].server`;
     reference(endpoint, `${path}.endpoint`, rule);
     if (profile.target.engine !== "sing-box" || profile.singBox?.mode === "fragment")

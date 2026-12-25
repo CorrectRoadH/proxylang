@@ -34,6 +34,11 @@ export const dnsAddressSchema = z
       return false;
     }
   });
+export const dnsServerListSchema = z
+  .array(dnsAddressSchema)
+  .min(1)
+  .max(100)
+  .refine((servers) => new Set(servers).size === servers.length);
 const tailscale = z.strictObject({
   endpoint: z.custom<SingBoxEndpoint>((value) => kindOf(value) === "endpoint"),
   acceptDefaultResolvers: z.boolean().optional(),
@@ -46,17 +51,20 @@ export const dnsRulesSchema = z
         .min(1)
         .max(253)
         .refine((value) => domain.test(value.startsWith("*.") ? value.slice(2) : value)),
-      server: z.union([dnsAddressSchema, tailscale]),
+      server: z.union([dnsAddressSchema, dnsServerListSchema, tailscale]),
     }),
   )
   .max(2000)
   .superRefine((rules, ctx) => {
     if (
       rules.length > 2000 ||
-      rules.some(
-        ({ pattern, server }) =>
-          pattern.length > 253 || (typeof server === "string" && server.length > 2048),
-      )
+      rules.some(({ pattern, server }) => {
+        if (pattern.length > 253) return true;
+        if (typeof server === "string") return server.length > 2048;
+        if (Array.isArray(server))
+          return server.length === 0 || server.length > 100 || server.some((s) => s.length > 2048);
+        return false;
+      })
     )
       return;
     for (let i = 0; i < rules.length; i++)
@@ -72,11 +80,17 @@ export const dnsRulesSchema = z
       }
   });
 function sameServer(a: ProfileDnsRule["server"], b: ProfileDnsRule["server"]): boolean {
-  if (typeof a === "string" || typeof b === "string") return a === b;
-  return (
-    a.endpoint === b.endpoint &&
-    (a.acceptDefaultResolvers ?? false) === (b.acceptDefaultResolvers ?? false)
-  );
+  const aIsTailscale = typeof a === "object" && "endpoint" in a;
+  const bIsTailscale = typeof b === "object" && "endpoint" in b;
+  if (aIsTailscale && bIsTailscale)
+    return (
+      a.endpoint === b.endpoint &&
+      (a.acceptDefaultResolvers ?? false) === (b.acceptDefaultResolvers ?? false)
+    );
+  if (aIsTailscale || bIsTailscale) return false;
+  const listA = typeof a === "string" ? [a] : a;
+  const listB = typeof b === "string" ? [b] : b;
+  return listA.length === listB.length && listA.every((item, i) => item === listB[i]);
 }
 function overlap(a: string, b: string): boolean {
   const wildA = a.startsWith("*."),

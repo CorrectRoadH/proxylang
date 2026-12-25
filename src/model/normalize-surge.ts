@@ -140,7 +140,7 @@ export function normalizeSurgeProfile(p: Profile) {
     throw new ProfileDefinitionError("PROFILE_ENDPOINT_UNSUPPORTED");
   const groups = p.groups;
   const dns = p.dns?.flatMap(({ pattern, server }) =>
-    typeof server === "string" ? [{ pattern, server }] : [],
+    typeof server === "string" || Array.isArray(server) ? [{ pattern, server }] : [],
   );
   const aliases = Object.entries(p.serverAliases ?? {}).map(([pattern, address]) => ({
     pattern,

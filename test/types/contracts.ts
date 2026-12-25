@@ -11,6 +11,7 @@ import {
   group,
   surge,
   singbox,
+  dnsRule,
   ruleSet,
   outbound,
   type Target,
@@ -252,7 +253,10 @@ const flattened = defineProfile({
   proxies: [[edge]],
   groups: [[relay]],
   routes: [[routes]],
-  dns: [],
+  dns: [dnsRule(["internal.example", "*.internal.example"], ["192.0.2.52", "192.0.2.53"])],
+  surge: {
+    hosts: [{ pattern: "alias.example", server: ["192.0.2.52", "192.0.2.53"] }],
+  },
   cases: [[{ name: "example", request: { domain: "example.com" }, expect: edge }]],
   fallback: edge,
 });

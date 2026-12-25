@@ -200,6 +200,56 @@ for (const s of scenarios.filter((s) => s.engine === "surge" && s.platform === "
     20000,
   );
 
+// @feature docs/feature/targets/format/surge.md#dns-与隧道
+for (const version of ["6.9.1", "6.10.0"] as const)
+  test.skipIf(!enabled || process.platform !== "darwin")(
+    `native surge-macos-${version} accepts multi-server [Host] DNS entries`,
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "proxylang-native-surge-multi-dns-"));
+      try {
+        const binary = resolve(
+          `.cache/native/surge-${version}/Surge.app/Contents/Applications/surge-cli`,
+        );
+        const built = await runBuild(
+          defineBuild({
+            outDir: root,
+            profiles: {
+              fixture: defineProfile({
+                target: { engine: "surge", platform: "macos", version },
+                proxies: [],
+                groups: [],
+                routes: [],
+                fallback: outbound.direct,
+                dns: dnsRule(
+                  ["internal.example", "*.internal.example"],
+                  ["192.0.2.52", "192.0.2.53"],
+                ),
+                surge: {
+                  hosts: [
+                    {
+                      pattern: "alias.example",
+                      address: "target.example",
+                      server: ["192.0.2.52", "https://dns.example.com/dns-query"],
+                    },
+                  ],
+                },
+              }),
+            },
+          }),
+          { validation: true },
+        );
+        assert.equal(built.published, true, JSON.stringify(built));
+        const file = join(built.active!, "fixture.conf");
+        const { stdout, stderr } = await exec(binary, ["--check", file], { timeout: 15000 });
+        assert.match(stdout.trim(), /^OK$/);
+        assert.doesNotMatch(stdout + stderr, /deprecat/i);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    20000,
+  );
+
 const bootstrapScenario = scenarios.find(
   (s) =>
     s.engine === "sing-box" &&

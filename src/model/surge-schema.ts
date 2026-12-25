@@ -164,11 +164,17 @@ export const validateSurgeGeneral = (input: unknown): boolean =>
 /** Internal fragment validation; caller must inspect data descriptors before invoking. */
 export const validateSurgeExtraGeneral = (input: unknown): boolean =>
   extraGeneralSchema.safeParse(input).success;
+const hostServer = z.union([dns, encryptedDns]);
+const hostServerList = z
+  .array(hostServer)
+  .min(1)
+  .max(100)
+  .refine((servers) => new Set(servers).size === servers.length);
 export const hostSchema = z
   .strictObject({
     pattern: hostPattern,
     address: z.union([ip, domain]).optional(),
-    server: z.union([dns, encryptedDns]).optional(),
+    server: z.union([hostServer, hostServerList]).optional(),
   })
   .refine((v) => v.address !== undefined || v.server !== undefined);
 export type SurgeHost = z.infer<typeof hostSchema>;

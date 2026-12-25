@@ -31,6 +31,11 @@ import { proxyBuilder } from "./proxy-builder.js";
 import { surgeMatch } from "./surge-match.js";
 export function dnsRule(pattern: string, server: string): DnsRule;
 export function dnsRule(pattern: readonly string[], server: string): DnsRule[];
+export function dnsRule(pattern: string, server: readonly string[]): DnsRule<readonly string[]>;
+export function dnsRule(
+  pattern: readonly string[],
+  server: readonly string[],
+): DnsRule<readonly string[]>[];
 export function dnsRule(pattern: string, server: TailscaleDnsOptions): DnsRule<TailscaleDnsOptions>;
 export function dnsRule(
   pattern: readonly string[],

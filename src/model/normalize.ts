@@ -141,7 +141,9 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
             dns: profile.dns.map(({ pattern, server }) => ({
               pattern,
               server:
-                typeof server === "string" ? server : { ...server, endpoint: server.endpoint.id },
+                typeof server === "object" && "endpoint" in server
+                  ? { ...server, endpoint: server.endpoint.id }
+                  : server,
             })),
           }),
       ...(profile.realIp?.length ? { realIp: profile.realIp } : {}),

@@ -61,7 +61,7 @@ export type SingBoxEndpoint = PublicSecrets<TailscaleEndpoint> & {
   readonly name?: string;
 } & SDK<"endpoint">;
 export type TailscaleDnsOptions = TailscaleDnsServer<SingBoxEndpoint>;
-export type ProfileDnsRule = DnsRule<string | TailscaleDnsOptions>;
+export type ProfileDnsRule = DnsRule<string | readonly string[] | TailscaleDnsOptions>;
 export type Builtin = {
   readonly builtin: "DIRECT" | "REJECT" | "REJECT-DROP" | "REJECT-NO-DROP" | "REJECT-TINYGIF";
 } & SDK<"builtin">;

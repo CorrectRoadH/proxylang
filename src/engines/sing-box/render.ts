@@ -208,8 +208,17 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
     dns.rules = model.dns.map((rule, index) => {
       const tag = `pl-domain-dns-${index}`;
       const condition = dnsCondition(rule);
-      if (typeof rule.server !== "string") {
-        const { endpoint, acceptDefaultResolvers } = rule.server;
+      const serverSpec =
+        typeof rule.server === "string"
+          ? rule.server
+          : Array.isArray(rule.server)
+            ? rule.server[0]!
+            : undefined;
+      if (serverSpec === undefined) {
+        const { endpoint, acceptDefaultResolvers } = rule.server as {
+          readonly endpoint: string;
+          readonly acceptDefaultResolvers?: boolean;
+        };
         const key = `tailscale:${endpoint}`;
         const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
@@ -222,21 +231,21 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
             ? {}
             : { accept_default_resolvers: acceptDefaultResolvers }),
         });
-      } else if (isIP(rule.server)) {
-        const key = `udp:${rule.server}`;
+      } else if (isIP(serverSpec)) {
+        const key = `udp:${serverSpec}`;
         const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
         dnsServerTags.set(key, tag);
-        dns.servers.push(dnsServerEntry(tag, rule.server));
+        dns.servers.push(dnsServerEntry(tag, serverSpec));
       } else {
-        const url = dohUrl(rule.server);
+        const url = dohUrl(serverSpec);
         const server = url.hostname.replace(/^\[|\]$/g, "");
         const serverPort = Number(url.port || 443);
         const key = `https:${server}:${serverPort}${url.pathname}`;
         const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
         dnsServerTags.set(key, tag);
-        dns.servers.push(dnsServerEntry(tag, rule.server));
+        dns.servers.push(dnsServerEntry(tag, serverSpec));
       }
       return { ...condition, server: tag };
     });

@@ -34,7 +34,11 @@ export function unsafeTunResolvers(
     ...(model.listener ? [model.listener.resolver] : []),
     ...(model.defaultDns ? [resolverHost(model.defaultDns)] : []),
     ...(model.dns ?? []).flatMap(({ server }) =>
-      typeof server === "string" ? [resolverHost(server)] : [],
+      typeof server === "string"
+        ? [resolverHost(server)]
+        : Array.isArray(server)
+          ? server.map(resolverHost)
+          : [],
     ),
     ...(model.endpoints ?? []).map((endpoint) => endpoint.bootstrapResolver),
   ];

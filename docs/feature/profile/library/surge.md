@@ -29,7 +29,7 @@
 
 `extraGeneral` 为尚未纳入强类型表的 Surge `[General]` 透传开关提供显式逃生舱，同样接受嵌套片段数组并按顺序浅合并，输出在 `[General]` 末尾。键须匹配 `^[a-z][a-z0-9-]{0,127}$` 且不得与已受管的 `general` 字段重名（避免绕过类型、平台或秘密校验）；值只接受布尔值、有限数字、非空安全字符串或非空标量列表（每项无逗号或控制字符），不接受对象或秘密引用。每个声明键在编译时输出 `UNVERIFIED_SURGE_OPTION` warning，由原生客户端或 `--check` 验收其版本支持。
 
-`hosts` 接受 `SurgeHost` 的嵌套片段，条目为 `{ pattern, address?, server? }`，address 与 server 至少一个。pattern 支持原生域名 glob；address 为 IP 或域名别名；server 为 system、IP DNS 或加密 DNS。顺序保留，不覆盖或去重。与通用 `dns` 的合并及冲突见[DNS 规则](conditions.md#dns-规则)。
+`hosts` 接受 `SurgeHost` 的嵌套片段，条目为 `{ pattern, address?, server? }`，address 与 server 至少一个。pattern 支持原生域名 glob；address 为 IP 或域名别名；server 为单个或 1–100 个互不重复的 system、IP DNS 或加密 DNS 列表。顺序保留，不覆盖或去重。与通用 `dns` 的合并及冲突见[DNS 规则](conditions.md#dns-规则)。
 
 ## IP Rewrite {#ip-rewrite}
 

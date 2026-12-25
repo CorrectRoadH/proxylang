@@ -335,7 +335,10 @@ function renderProfile(
   lines.push("", "[Host]");
   for (const h of p.hosts ?? [])
     lines.push(
-      `${h.pattern} = ${[...(h.address ? [h.address] : []), ...(h.server ? [`server:${h.server}`] : [])].join(", ")}`,
+      `${h.pattern} = ${[
+        ...(h.address ? [h.address] : []),
+        ...(h.server ? [`server:${Array.isArray(h.server) ? h.server.join(",") : h.server}`] : []),
+      ].join(", ")}`,
     );
   lines.push("", "[Proxy]");
   for (const n of p.nodes) lines.push(surgeProxy(n, read, name));

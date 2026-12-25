@@ -9,6 +9,8 @@
 | 选项或能力 | standalone | fragment |
 | --- | --- | --- |
 | `listener` | 需要 | 拒绝 |
+| `defaultDns` | 支持 | 拒绝 |
+| `ruleSetDetour` | 支持 | 支持（不接受 endpoint） |
 | 非空 Profile `dns` | 支持 | 拒绝 |
 | `tun` | 支持 | 拒绝 |
 | `domainMatching: "prefer-sniffed"` | 支持 | 支持 |
@@ -24,6 +26,10 @@
 
 `listener` 为 `{ port, resolver }`，端口为 1–65535 整数，`resolver` 是 IP DNS 上游，只监听回环。fragment 不得静默忽略 listener。DNS 规则和辅助规则的原生编码见[输出页](../../targets/format/sing-box.md)。
 
+`defaultDns` 为可选字符串，接受 IPv4/IPv6 或不带认证、query 和 fragment 的 `https://` DoH URL，用于 standalone 默认 DNS 上游。省略时沿用 `listener.resolver`；fragment 声明时报 `DNS_UNSUPPORTED`。
+
+`ruleSetDetour` 为可选[出口](../../../concepts.md#exit)，指定远程规则集下载代理，接受节点、分组、`outbound.direct` 及 standalone 下的 Tailscale endpoint。非内置对象须列在 `proxies` 或 `groups` 中；`REJECT*` 报 `EXIT_UNSUPPORTED`，fragment 下的 endpoint 或跨引擎隧道报 `MEMBER_TYPE_UNSUPPORTED`。
+
 `domainMatching` 只接受 `"prefer-sniffed"`，在业务规则前执行 HTTP/TLS 嗅探，所有域名条件优先使用有效嗅探域名，缺失时用原域名，不覆盖连接目的地。`includeSniffed: true` 不能隐式开启此设置。
 
 `serverAliases` 是精确域名到域名/IP 的单跳字典，仅替换节点拨号 server，不改变业务 DNS；保留显式 TLS 身份，否则用原 server 作为 TLS 身份。不递归解析字典。
@@ -38,7 +44,7 @@
 
 strictRoute true 要求 autoRoute true。每族只允许一个 CIDR，IPv4 前缀不大于 30，IPv6 不大于 126，接口不可位于子网最后地址，须为内核按接口地址加一派生的 DNS 地址预留空间。listener 仍必填，TUN 是附加入口。
 
-listener DNS 上游、DNS IP 上游、DoH 的 IP 主机及 endpoint 引导 DNS 不得指向回环、未指定地址或 TUN 网段。SDK 不能证明 DoH 域名运行时不会解析到回环。
+listener DNS 上游、`defaultDns`、DNS IP 上游、DoH 的 IP 主机及 endpoint 引导 DNS 不得指向回环、未指定地址或 TUN 网段。SDK 不能证明 DoH 域名运行时不会解析到回环。
 
 dnsMode 只控制原生 DNS 配置和自动劫持；显式的 TUN 53 端口路由仍会劫持进入 TUN 的 DNS。接口、系统路由与正常退出清理由客户端拥有；SDK 不启动内核、安装路由或接管网络。异常退出、系统 DNS 共存和实际路由须单独运行验收。
 

@@ -24,16 +24,17 @@ export function validTunAddresses(addresses: readonly string[]): boolean {
 }
 
 export function unsafeTunResolvers(
-  model: Pick<NormalizedProfile, "tun" | "listener" | "dns" | "endpoints">,
+  model: Pick<NormalizedProfile, "tun" | "listener" | "defaultDns" | "dns" | "endpoints">,
 ): readonly string[] {
   if (!model.tun) return [];
   const networks = model.tun.address.map((value) => ipaddr.parseCIDR(value));
+  const resolverHost = (server: string) =>
+    isIP(server) ? server : new URL(server).hostname.replace(/^\[|\]$/g, "");
   const resolvers = [
     ...(model.listener ? [model.listener.resolver] : []),
+    ...(model.defaultDns ? [resolverHost(model.defaultDns)] : []),
     ...(model.dns ?? []).flatMap(({ server }) =>
-      typeof server === "string"
-        ? [isIP(server) ? server : new URL(server).hostname.replace(/^\[|\]$/g, "")]
-        : [],
+      typeof server === "string" ? [resolverHost(server)] : [],
     ),
     ...(model.endpoints ?? []).map((endpoint) => endpoint.bootstrapResolver),
   ];

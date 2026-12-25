@@ -12,10 +12,14 @@ import { parse, stringify } from "yaml";
 import {
   defineBuild,
   defineProfile,
+  defineProxyGroup,
   defineRoutes,
+  dnsRule,
+  group,
   match,
   outbound,
   proxy,
+  ruleSet,
   runBuild,
   singbox,
 } from "proxylang";
@@ -390,6 +394,136 @@ test.skipIf(!enabled)(
         ["-t", "-d", root, "-f", file],
         { cwd: root, timeout: 15000 },
       );
+      assert.doesNotMatch(stdout + stderr, /deprecat/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  20000,
+);
+
+// @feature docs/feature/targets/format/sing-box.md#条件规则集与-dns
+test.skipIf(!enabled)(
+  `native sing-box ${bootstrapScenario.version} check accepts defaultDns DoH, ruleSetDetour, and single resolve guard without deprecation`,
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "proxylang-sb-dns-rs-native-"));
+    const binary = resolve(`.cache/native/sing-box-${bootstrapScenario.version}`);
+    try {
+      await access(binary);
+      const edge = proxy.trojan({
+        id: "edge",
+        name: "Edge",
+        server: "192.0.2.10",
+        port: 443,
+        password: fixtureSecrets.TEST_PASSWORD,
+        serverName: "proxy.example.com",
+      });
+      const selector = defineProxyGroup({
+        id: "proxy",
+        name: "Proxy",
+        algorithm: group.select(),
+        members: [edge, outbound.direct],
+      });
+      const mesh = singbox.tailscale({
+        id: "mesh",
+        name: "Home Mesh",
+        hostname: "native-check-mesh",
+        stateDirectory: join(root, "mesh-state"),
+        acceptRoutes: true,
+        bootstrapResolver: "192.0.2.53",
+      });
+      const rs = ruleSet({
+        id: "geo",
+        singBox: {
+          url: "https://rules.example.com/geo.srs",
+          format: "binary",
+          intervalSeconds: 86400,
+        },
+      });
+      const standaloneRouted = defineProfile({
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        proxies: [edge],
+        groups: [selector],
+        dns: [dnsRule("*.corp.example", "https://dns.alidns.com/dns-query")],
+        routes: defineRoutes({
+          when: [rs, match.ipCidr("192.0.2.0/24"), match.ipCidr("2001:db8::/32")],
+          to: selector,
+        }),
+        fallback: outbound.direct,
+        singBox: {
+          mode: "standalone",
+          listener: { port: 16900, resolver: "192.0.2.53" },
+          defaultDns: "https://dns.quad9.net/dns-query",
+          ruleSetDetour: selector,
+          cacheFile: true,
+        },
+      });
+      const standaloneDirect = defineProfile({
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        proxies: [edge, mesh],
+        groups: [],
+        routes: defineRoutes({ when: rs, to: edge }),
+        fallback: outbound.direct,
+        singBox: {
+          mode: "standalone",
+          listener: { port: 16901, resolver: "192.0.2.53" },
+          defaultDns: "https://dns.quad9.net/dns-query",
+          ruleSetDetour: mesh,
+        },
+      });
+      const fragmentDetour = defineProfile({
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        proxies: [edge],
+        groups: [selector],
+        routes: defineRoutes({ when: rs, to: selector }),
+        fallback: outbound.direct,
+        singBox: { mode: "fragment", ruleSetDetour: edge },
+      });
+
+      const outDir = join(root, "build");
+      const result = await runBuild(
+        defineBuild({
+          outDir,
+          secrets: fixtureSecrets,
+          profiles: {
+            routed: standaloneRouted,
+            direct: standaloneDirect,
+            fragment: fragmentDetour,
+          },
+        }),
+      );
+      assert.equal(result.published, true, JSON.stringify(result));
+
+      for (const name of ["routed", "direct"] as const) {
+        const file = join(outDir, "out", `${name}.json`);
+        const { stdout, stderr } = await exec(binary, ["check", "-c", file], {
+          cwd: root,
+          timeout: 15000,
+        });
+        assert.doesNotMatch(stdout + stderr, /deprecat/i);
+      }
+
+      const fragmentFile = join(root, "fragment-merged.json");
+      const fragmentConfig = JSON.parse(
+        await readFile(join(outDir, "out", "fragment.json"), "utf8"),
+      );
+      fragmentConfig.inbounds = [
+        { type: "mixed", tag: "fixture-listener", listen: "127.0.0.1", listen_port: 16902 },
+      ];
+      fragmentConfig.dns = {
+        servers: [{ type: "udp", tag: "host-dns", server: "192.0.2.53", server_port: 53 }],
+        final: "host-dns",
+        strategy: "prefer_ipv4",
+      };
+      fragmentConfig.route.default_domain_resolver = {
+        server: "host-dns",
+        strategy: "prefer_ipv4",
+      };
+      await writeFile(fragmentFile, JSON.stringify(fragmentConfig), { mode: 0o600 });
+      const { stdout, stderr } = await exec(binary, ["check", "-c", fragmentFile], {
+        cwd: root,
+        timeout: 15000,
+      });
       assert.doesNotMatch(stdout + stderr, /deprecat/i);
     } finally {
       await rm(root, { recursive: true, force: true });

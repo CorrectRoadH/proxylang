@@ -109,6 +109,14 @@ export function checkTarget(
     action(r.then, `routes[${i}].to`, truthPossibilities(r.when, "udp").includes(true)),
   );
   action(model.fallback, "fallback", true);
+  if (model.ruleSetDetour !== undefined) {
+    if (!registry.has(model.ruleSetDetour)) error("MISSING_REFERENCE", "singBox.ruleSetDetour");
+    else if (
+      registry.get(model.ruleSetDetour)?.type === "sing-box-tailscale" &&
+      (t.engine !== "sing-box" || t.mode !== "standalone")
+    )
+      error("ENDPOINT_REFERENCE_UNSUPPORTED", "singBox.ruleSetDetour");
+  }
   for (const node of model.nodes) {
     validateProxyOptions(node, t, diagnostics);
     if (!descriptor?.protocols.includes(node.type as never))

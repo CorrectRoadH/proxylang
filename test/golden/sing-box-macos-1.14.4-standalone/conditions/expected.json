@@ -59,14 +59,6 @@
       },
       {
         "ip_cidr": [
-          "0.0.0.0/0",
-          "::/0"
-        ],
-        "invert": true,
-        "action": "resolve"
-      },
-      {
-        "ip_cidr": [
           "2001:db8::/32"
         ],
         "action": "route",

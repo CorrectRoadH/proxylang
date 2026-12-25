@@ -434,3 +434,92 @@ defineProfile({
   fallback: outbound.direct,
   surge: { extraGeneral: [[surgeExtra]] },
 });
+
+// @feature docs/feature/profile/library/sing-box.md#版本与模式矩阵
+const sbMesh = singbox.tailscale({
+  id: "sb-mesh",
+  hostname: "box",
+  stateDirectory: "identities/box",
+  acceptRoutes: true,
+  bootstrapResolver: "192.0.2.53",
+});
+defineProfile({
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  proxies: [edge, sbMesh],
+  groups: [relay],
+  routes: [],
+  fallback: outbound.direct,
+  singBox: {
+    mode: "standalone",
+    listener: { port: 7890, resolver: "192.0.2.53" },
+    defaultDns: "https://dns.quad9.net/dns-query",
+    ruleSetDetour: relay,
+  },
+});
+defineProfile({
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  proxies: [edge, sbMesh],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  singBox: {
+    mode: "standalone",
+    listener: { port: 7890, resolver: "192.0.2.53" },
+    ruleSetDetour: sbMesh,
+  },
+});
+defineProfile({
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  singBox: {
+    mode: "fragment",
+    ruleSetDetour: outbound.direct,
+  },
+});
+defineProfile({
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  singBox: {
+    // @ts-expect-error defaultDns must be a string IP or DoH URL
+    defaultDns: 123,
+  },
+});
+defineProfile({
+  target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+  proxies: [edge],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  singBox: {
+    // @ts-expect-error ruleSetDetour references an Exit object, not an id string
+    ruleSetDetour: "edge",
+  },
+});
+defineProfile({
+  target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+  proxies: [],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  mihomo: {
+    // @ts-expect-error Mihomo does not accept defaultDns
+    defaultDns: "1.1.1.1",
+  },
+});
+defineProfile({
+  target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+  proxies: [edge],
+  groups: [],
+  routes: [],
+  fallback: outbound.direct,
+  mihomo: {
+    // @ts-expect-error Mihomo does not accept ruleSetDetour
+    ruleSetDetour: edge,
+  },
+});

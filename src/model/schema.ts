@@ -1,8 +1,9 @@
 // @concord-file
 // @concord-implements docs/feature/profile/README.md
 import { kindOf } from "./identity.js";
-import type { SecretRef } from "./profile-types.js";
+import type { Exit, SecretRef } from "./profile-types.js";
 import { z } from "zod";
+import { dnsAddressSchema } from "./dns.js";
 import { validTunAddresses } from "./tun.js";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
@@ -311,9 +312,15 @@ export function deepFreeze<T>(value: T): T {
 
 export const serverAliasesSchema = z.record(domain, z.union([domain, ip]));
 
+const exitSchema = z.custom<Exit>((v) =>
+  ["node", "group", "tunnel", "endpoint", "builtin"].includes(kindOf(v) ?? ""),
+);
+
 export const engineOptionsSchema = z.strictObject({
   mode: z.enum(["standalone", "fragment"]).optional(),
   listener: z.strictObject({ port, resolver: ip }).optional(),
+  defaultDns: dnsAddressSchema.optional(),
+  ruleSetDetour: exitSchema.optional(),
   domainMatching: z.literal("prefer-sniffed").optional(),
   serverAliases: serverAliasesSchema.optional(),
   cacheFile: z.boolean().optional(),

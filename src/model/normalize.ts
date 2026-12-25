@@ -102,6 +102,17 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
   const extension = profile.target.engine === "sing-box" ? profile.singBox : profile.mihomo;
   const parsedOptions = engineOptionsSchema.safeParse(extension ?? {});
   if (!parsedOptions.success) fail("INVALID_PROFILE_DEFINITION");
+  const { ruleSetDetour: rawRuleSetDetour, ...restExtension } = (extension ?? {}) as {
+    readonly ruleSetDetour?: DeepReadonly<ProfileDestination>;
+    readonly mode?: "standalone" | "fragment";
+    readonly [key: string]: unknown;
+  };
+  let ruleSetDetour: string | undefined;
+  if (rawRuleSetDetour !== undefined) {
+    const detour = destination(rawRuleSetDetour);
+    if (detour.type === "route") ruleSetDetour = detour.to;
+    else if (detour.type === "reject") fail("PROFILE_DESTINATION_UNSUPPORTED");
+  }
   const mode =
     extension?.mode ?? (profile.target.engine === "sing-box" ? "standalone" : "fragment");
   return deepFreeze(
@@ -134,7 +145,8 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
             })),
           }),
       ...(profile.realIp?.length ? { realIp: profile.realIp } : {}),
-      ...extension,
+      ...restExtension,
+      ...(ruleSetDetour === undefined ? {} : { ruleSetDetour }),
       ...(profile.serverAliases && Object.keys(profile.serverAliases).length
         ? { serverAliases: profile.serverAliases }
         : {}),

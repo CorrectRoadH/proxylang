@@ -120,6 +120,8 @@ export type SurgeConfig = {
 export type SingBoxOptions = {
   readonly mode?: "standalone" | "fragment";
   readonly listener?: { readonly port: number; readonly resolver: string };
+  readonly defaultDns?: string;
+  readonly ruleSetDetour?: Exit;
   readonly tun?: Tun;
   readonly domainMatching?: "prefer-sniffed";
   readonly serverAliases?: Readonly<Record<string, string>>;

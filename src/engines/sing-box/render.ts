@@ -7,9 +7,24 @@ import { aliasProxyServer } from "../../model/proxy-values.js";
 import { singboxProxy } from "./proxies.js";
 import type { Json } from "../../model/errors.js";
 import type { EnginePlan, Match, Action, Secret } from "../../model/types.js";
+import ipaddr from "ipaddr.js";
 import { isIP } from "node:net";
 const DIRECT = "pl-direct",
-  DNS = "pl-dns";
+  DNS = "pl-dns",
+  DEFAULT_DNS = "pl-default-dns";
+function dnsServerEntry(tag: string, serverSpec: string): Json {
+  if (isIP(serverSpec)) return { type: "udp", tag, server: serverSpec, server_port: 53 };
+  const url = dohUrl(serverSpec);
+  return {
+    type: "https",
+    tag,
+    server: url.hostname.replace(/^\[|\]$/g, ""),
+    server_port: Number(url.port || 443),
+    path: url.pathname,
+    tls: { enabled: true },
+    domain_resolver: { server: DNS, strategy: "prefer_ipv4" },
+  };
+}
 const actionTag = (a: Action, name: (id: string) => string) =>
   a.type === "route" ? name(a.to) : a.type === "direct" ? DIRECT : "pl-reject";
 function singCondition(condition: Match): Record<string, Json> {
@@ -68,7 +83,17 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
   const name = (id: string) => plan.names?.get(id) ?? id;
   const standalone = target.mode === "standalone";
   const routedDns = standalone && !!model.dns?.length;
-  const domainResolver = routedDns ? "pl-routed-dns" : DNS;
+  const listener = model.listener;
+  const sameAsBootstrapDns =
+    standalone &&
+    model.defaultDns !== undefined &&
+    listener !== undefined &&
+    isIP(model.defaultDns) !== 0 &&
+    ipaddr.parse(model.defaultDns).toNormalizedString() ===
+      ipaddr.parse(listener.resolver).toNormalizedString();
+  const hasDefaultDnsServer = standalone && model.defaultDns !== undefined && !sameAsBootstrapDns;
+  const defaultDnsTag = hasDefaultDnsServer ? DEFAULT_DNS : DNS;
+  const domainResolver = routedDns ? "pl-routed-dns" : defaultDnsTag;
   const outbounds: Json[] = [{ type: "direct", tag: DIRECT }];
   if (model.groups.some((group) => group.members.includes("REJECT")))
     outbounds.push({ type: "block", tag: "pl-reject" });
@@ -87,12 +112,15 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
   for (const group of model.groups) {
     outbounds.push(singboxGroup(group, (id) => singboxMemberTag(name(id))));
   }
-  const rules: Json[] = model.rules.flatMap((rule) => [
-    ...(needsResolve(rule.when)
-      ? [{ ip_cidr: ["0.0.0.0/0", "::/0"], invert: true, action: "resolve" }]
-      : []),
-    { ...singCondition(rule.when), ...singAction(rule.then, name) },
-  ]);
+  let resolved = false;
+  const rules: Json[] = [];
+  for (const rule of model.rules) {
+    if (!resolved && needsResolve(rule.when)) {
+      rules.push({ ip_cidr: ["0.0.0.0/0", "::/0"], invert: true, action: "resolve" });
+      resolved = true;
+    }
+    rules.push({ ...singCondition(rule.when), ...singAction(rule.then, name) });
+  }
   const routing: Record<string, Json> = { rules };
   if (model.domainMatching === "prefer-sniffed")
     rules.unshift({ action: "sniff", sniffer: ["http", "tls"] });
@@ -112,6 +140,7 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
         version: 2,
         // Rule sets are fetched before the loopback DNS inbound can serve requests.
         ...(standalone ? { domain_resolver: { server: DNS, strategy: "prefer_ipv4" } } : {}),
+        ...(model.ruleSetDetour ? { detour: name(model.ruleSetDetour) } : {}),
       },
     }));
   if (model.fallback.type === "reject") rules.push(singAction(model.fallback, name));
@@ -119,16 +148,21 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
   const config: Record<string, Json> = { log: { level: "warn" }, outbounds, route: routing };
   if (model.cacheFile) config.experimental = { cache_file: { enabled: true } };
   if (standalone) {
-    const listener = model.listener!;
+    const standaloneListener = listener!;
     config.inbounds = [
-      { type: "mixed", tag: "pl-listener", listen: "127.0.0.1", listen_port: listener.port },
+      {
+        type: "mixed",
+        tag: "pl-listener",
+        listen: "127.0.0.1",
+        listen_port: standaloneListener.port,
+      },
       ...(routedDns
         ? [
             {
               type: "direct",
               tag: "pl-dns-listener",
               listen: "127.0.0.1",
-              listen_port: listener.port,
+              listen_port: standaloneListener.port,
               network: "udp",
             },
           ]
@@ -151,8 +185,11 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
         : []),
     ];
     config.dns = {
-      servers: [{ type: "udp", tag: DNS, server: listener.resolver, server_port: 53 }],
-      final: DNS,
+      servers: [
+        { type: "udp", tag: DNS, server: standaloneListener.resolver, server_port: 53 },
+        ...(hasDefaultDnsServer ? [dnsServerEntry(DEFAULT_DNS, model.defaultDns!)] : []),
+      ],
+      final: defaultDnsTag,
       strategy: "prefer_ipv4",
       ...(model.domainMatching ? { reverse_mapping: true } : {}),
     };
@@ -190,7 +227,7 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
         const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
         dnsServerTags.set(key, tag);
-        dns.servers.push({ type: "udp", tag, server: rule.server, server_port: 53 });
+        dns.servers.push(dnsServerEntry(tag, rule.server));
       } else {
         const url = dohUrl(rule.server);
         const server = url.hostname.replace(/^\[|\]$/g, "");
@@ -199,15 +236,7 @@ export function singbox(plan: EnginePlan, secret: (token: Secret) => string): Js
         const existing = dnsServerTags.get(key);
         if (existing !== undefined) return { ...condition, server: existing };
         dnsServerTags.set(key, tag);
-        dns.servers.push({
-          type: "https",
-          tag,
-          server,
-          server_port: serverPort,
-          path: url.pathname,
-          tls: { enabled: true },
-          domain_resolver: { server: DNS, strategy: "prefer_ipv4" },
-        });
+        dns.servers.push(dnsServerEntry(tag, rule.server));
       }
       return { ...condition, server: tag };
     });

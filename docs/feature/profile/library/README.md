@@ -148,7 +148,7 @@ defineRoutes({ when: cnDirect, to: outbound.direct });
 | `singBox.mode` | `"standalone"` 生成完整配置；`"fragment"` 只生成出站、分组、路由与规则集定义，供合并进作者已有的配置，入站与 DNS 由宿主配置负责。省略时为 `"standalone"`。各选项在两种模式与两个版本上的可用性见 [sing-box](sing-box.md) | [sing-box](sing-box.md) |
 | `singBox.listener` | 本地混合入站端口与解析服务器 | [sing-box](sing-box.md) |
 | `singBox.tun` | TUN 入站 | [sing-box](sing-box.md) |
-| `singBox.domainMatching` `singBox.serverAliases` `singBox.cacheFile` `singBox.unsupportedUdp` | sing-box 运行选项 | [sing-box](sing-box.md) |
+| `singBox.defaultDns` `singBox.ruleSetDetour` `singBox.domainMatching` `singBox.serverAliases` `singBox.cacheFile` `singBox.unsupportedUdp` | sing-box 运行选项 | [sing-box](sing-box.md) |
 | `mihomo.mode` | `"standalone"` 生成完整配置，必须同时给出 `mihomo.listener`；`"fragment"` 只生成可合并的片段。省略时为 `"fragment"` | [Mihomo](mihomo.md) |
 | `mihomo.listener` | 本地混合入站端口与解析服务器，只监听回环地址 | [Mihomo](mihomo.md) |
 

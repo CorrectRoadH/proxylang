@@ -13,7 +13,7 @@ export function dohUrl(value: string): URL {
   if (!/^https:\/\/[^/]+\//.test(value)) url.pathname = "/dns-query";
   return url;
 }
-const address = z
+export const dnsAddressSchema = z
   .string()
   .max(2048)
   .refine((value) => {
@@ -46,7 +46,7 @@ export const dnsRulesSchema = z
         .min(1)
         .max(253)
         .refine((value) => domain.test(value.startsWith("*.") ? value.slice(2) : value)),
-      server: z.union([address, tailscale]),
+      server: z.union([dnsAddressSchema, tailscale]),
     }),
   )
   .max(2000)

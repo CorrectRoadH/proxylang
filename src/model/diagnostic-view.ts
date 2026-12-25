@@ -1,6 +1,6 @@
 // @concord-file
 // @concord-implements docs/feature/targets/README.md#诊断
-import { register } from "./identity.js";
+import { kindOf, register } from "./identity.js";
 import type { Profile, Exit } from "./profile-types.js";
 import type { InspectedProfile } from "./inspect-profile.js";
 // This view is only for collecting independent target errors. No plan or routing
@@ -47,8 +47,19 @@ export function diagnosticView(profile: Profile, inspected: InspectedProfile): P
     const { name: _name, ...rest } = resource;
     return rest;
   };
+  const singBox =
+    profile.singBox?.ruleSetDetour !== undefined &&
+    (("builtin" in profile.singBox.ruleSetDetour &&
+      profile.singBox.ruleSetDetour.builtin !== "DIRECT") ||
+      kindOf(profile.singBox.ruleSetDetour) === "tunnel")
+      ? (() => {
+          const { ruleSetDetour: _ruleSetDetour, ...rest } = profile.singBox;
+          return rest;
+        })()
+      : profile.singBox;
   return {
     ...profile,
+    ...(singBox === undefined ? {} : { singBox }),
     proxies: proxies.map(stripName),
     groups: groups.map(stripName),
     routes: inspected.rules.map((r) => ({ ...r, to: destination(r.to) })),

@@ -60,6 +60,8 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
     exactDefinition(input.singBox, [
       "mode",
       "listener",
+      "defaultDns",
+      "ruleSetDetour",
       "tun",
       "domainMatching",
       "serverAliases",
@@ -73,6 +75,8 @@ export function defineProfile(input: ProfileDefinition | Profile): Profile {
       fail("INVALID_PROFILE_DEFINITION");
     if (input.singBox.listener !== undefined)
       exactDefinition(input.singBox.listener, ["port", "resolver"]);
+    if (input.singBox.ruleSetDetour !== undefined)
+      requireKind(input.singBox.ruleSetDetour, ["node", "group", "tunnel", "endpoint", "builtin"]);
   }
   if (input.mihomo !== undefined) {
     exactDefinition(input.mihomo, ["mode", "listener"]);

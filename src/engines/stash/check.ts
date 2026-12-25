@@ -16,12 +16,14 @@ export function engineChecks(model: NormalizedProfile): EngineChecks {
     profile(error) {
       if (t.mode !== "fragment") error("MODE_UNSUPPORTED", "mode");
       if (model.dns?.length) error("DNS_MODE_UNSUPPORTED", "dns");
+      if (model.defaultDns !== undefined) error("DNS_MODE_UNSUPPORTED", "singBox.defaultDns");
       if (model.realIp?.length) error("DNS_MODE_UNSUPPORTED", "realIp");
       if (model.serverAliases !== undefined) error("PROGRAM_OPTION_UNSUPPORTED", "serverAliases");
       if (
         model.domainMatching !== undefined ||
         model.cacheFile !== undefined ||
-        model.unsupportedUdp !== undefined
+        model.unsupportedUdp !== undefined ||
+        model.ruleSetDetour !== undefined
       )
         error("PROGRAM_OPTION_UNSUPPORTED", "singBox");
       if (model.cacheFile !== undefined && t.mode !== "standalone")

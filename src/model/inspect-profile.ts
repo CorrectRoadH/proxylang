@@ -139,6 +139,18 @@ export function inspectProfile(
     else if (previous !== acceptDefaultResolvers)
       error("TAILSCALE_DNS_OPTIONS_CONFLICT", `${path}.acceptDefaultResolvers`, rule);
   });
+  if (profile.singBox?.ruleSetDetour !== undefined) {
+    const detour = profile.singBox.ruleSetDetour;
+    const path = "singBox.ruleSetDetour";
+    if (kindOf(detour) !== "builtin" && !listed.has(detour)) error("UNLISTED_EXIT", path, profile);
+    if ("builtin" in detour && detour.builtin !== "DIRECT")
+      error("EXIT_UNSUPPORTED", path, profile);
+    if (
+      kindOf(detour) === "tunnel" ||
+      (kindOf(detour) === "endpoint" && profile.singBox.mode === "fragment")
+    )
+      error("MEMBER_TYPE_UNSUPPORTED", path, profile);
+  }
   const edges = new Map<object, object[]>();
   for (const resource of resources) {
     const path =

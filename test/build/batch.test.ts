@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { mkdtemp, readlink, readdir, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readlink, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -306,4 +306,28 @@ test("relative endpoint state directories overlap by path segment within a batch
   );
   assert.equal(separate.outputDirectoryChecked, true);
   assert.equal(separate.ok, true, JSON.stringify(separate));
+});
+
+// @feature docs/feature/build/library.md#runbuild
+test("runBuild returns an actionable hint for OUTPUT_LOCKED without removing .build-lock", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "proxylang-lock-hint-"));
+  try {
+    await mkdir(join(dir, ".build-lock"), { mode: 0o700 });
+    const secrets = defineSecrets({
+      TEST_PASSWORD: { value: "test-only", validation: "test-val" },
+    });
+    const def = defineBuild({
+      outDir: dir,
+      secrets,
+      profiles: { one: make(secrets.TEST_PASSWORD) },
+    });
+    const result = await runBuild(def, { validation: true });
+    assert.equal(result.published, false);
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.code, "OUTPUT_LOCKED");
+    assert.match(result.hint ?? "", /\.build-lock/);
+    await access(join(dir, ".build-lock"));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

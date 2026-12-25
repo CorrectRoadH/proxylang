@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, writeFile, rm, readdir, mkdir, access } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -368,6 +368,206 @@ export default defineBuild({profiles:{gateway:defineProfile({target:{engine:'sin
         profile.key,
       );
     }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// @feature docs/feature/build/cli.md#输出
+test("CLI exits cleanly with code 0 when stdout pipe closes early (EPIPE)", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-cli-epipe-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    const domains = Array.from({ length: 1000 }, (_, i) => `'d${i}.example.com'`).join(",");
+    await writeFile(
+      join(root, "proxylang.config.ts"),
+      `import {defineBuild,defineProfile,defineRoutes,match,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+export default defineBuild({profiles:{one:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[],groups:[],routes:defineRoutes({when:match.domain([${domains}]),to:outbound.direct}),fallback:outbound.direct})}});`,
+    );
+
+    const runWithEarlyClose = (args: string[], closeBeforeData: boolean) =>
+      new Promise<{ code: number | null; signal: NodeJS.Signals | null; stderr: string }>(
+        (resolvePromise, rejectPromise) => {
+          const child = spawn(process.execPath, [cli, ...args], {
+            cwd: root,
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+          let stderr = "";
+          child.stderr.setEncoding("utf8");
+          child.stderr.on("data", (chunk: string) => {
+            stderr += chunk;
+          });
+          if (closeBeforeData) {
+            child.stdout.destroy();
+          } else {
+            child.stdout.once("data", () => {
+              child.stdout.destroy();
+            });
+          }
+          child.on("error", rejectPromise);
+          child.on("close", (code, signal) => resolvePromise({ code, signal, stderr }));
+        },
+      );
+
+    const beforeData = await runWithEarlyClose(["targets", "--json"], true);
+    assert.equal(beforeData.signal, null);
+    assert.equal(beforeData.code, 0, beforeData.stderr);
+    assert.doesNotMatch(beforeData.stderr, /EPIPE|Error:/);
+
+    const midStream = await runWithEarlyClose(
+      ["explain", "--profile", "one", "--request", '{"domain":"miss.example.com"}', "--json"],
+      false,
+    );
+    assert.equal(midStream.signal, null);
+    assert.equal(midStream.code, 0, midStream.stderr);
+    assert.doesNotMatch(midStream.stderr, /EPIPE|Error:/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// @feature docs/feature/build/cli.md#输出
+test("CLI human check wraps large selection lists and includes explanatory diagnostic messages", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-cli-wrap-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    const ruleSetDecls = Array.from(
+      { length: 16 },
+      (_, i) =>
+        `const rs${i}=ruleSet({id:'ruleset-${String(i).padStart(2, "0")}',surge:{url:'https://rules.example.com/${i}.txt'}});`,
+    ).join("\n");
+    const ruleSetList = Array.from({ length: 16 }, (_, i) => `rs${i}`).join(",");
+    await writeFile(
+      join(root, "proxylang.config.ts"),
+      `import {defineBuild,defineProfile,proxy,defineSecrets,group,defineProxyGroup,ruleSet,defineRoutes,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+const secrets=defineSecrets({PASS:{value:'DO_NOT_ECHO_PASS',validation:'val-pass'},UUID:{value:'11111111-2222-4333-8444-555555555555',validation:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'}});
+const edge=proxy.trojan({id:'edge',server:'192.0.2.10',port:443,password:secrets.PASS});
+const autoA=defineProxyGroup({id:'auto-a',algorithm:group.auto(),members:[edge]});
+const autoB=defineProxyGroup({id:'auto-b',algorithm:group.auto(),members:[edge]});
+${ruleSetDecls}
+export default defineBuild({secrets,profiles:{many:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[edge],groups:[autoA,autoB],routes:defineRoutes({when:[${ruleSetList}],to:edge}),fallback:outbound.direct})}});`,
+    );
+    const human = run(root, ["check"]);
+    assert.equal(human.status, 0, human.stdout + human.stderr);
+    const lines = human.stdout.split("\n");
+    assert.equal(lines[0], "✓ many  surge macos 6.12.0");
+    assert.match(human.stdout, /^\s{2}auto: auto-a→surge-smart, auto-b→surge-smart$/m);
+    assert.match(human.stdout, /^\s{2}ruleSets: ruleset-00→surge/m);
+    assert.ok(
+      lines
+        .filter((l) => l.startsWith("  auto:") || l.startsWith("  ruleSets:") || /^\s{12}/.test(l))
+        .every((l) => l.length <= 105),
+      human.stdout,
+    );
+
+    // Explanatory diagnostic message (distinct from code) is displayed without echoing secrets.
+    await writeFile(
+      join(root, "proxylang.config.ts"),
+      `import {defineBuild,defineProfile,proxy,defineSecrets,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+const secrets=defineSecrets({UUID:{value:'11111111-2222-4333-8444-555555555555'}});
+const bad=proxy.vless({id:'bad',server:'192.0.2.10',port:443,uuid:secrets.UUID,packetEncoding:'packetaddr'});
+export default defineBuild({secrets,profiles:{mac:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[bad],groups:[],routes:[],fallback:outbound.direct})}});`,
+    );
+    const diagOut = run(root, ["check"]);
+    assert.equal(diagOut.status, 1);
+    assert.match(
+      diagOut.stdout,
+      /error PROXY_OPTION_UNSUPPORTED  proxies\.bad\.packetEncoding  Surge VLESS 仅支持 XUDP/,
+    );
+    assert.doesNotMatch(diagOut.stdout, /11111111-2222-4333-8444-555555555555/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// @feature docs/feature/build/cli.md#输出
+test("CLI human explain folds long miss runs while keeping short traces and JSON full", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-cli-explain-fold-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    const makeConfig = (count: number) => {
+      const domains = Array.from({ length: count }, (_, i) => `'r${i}.example.com'`).join(",");
+      return `import {defineBuild,defineProfile,defineRoutes,match,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+export default defineBuild({profiles:{one:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[],groups:[],routes:defineRoutes({when:match.domain([${domains}]),to:outbound.direct}),fallback:outbound.reject})}});`;
+    };
+
+    // <= 12 trace entries stay verbatim without folding
+    await writeFile(join(root, "proxylang.config.ts"), makeConfig(12));
+    const shortHuman = run(root, [
+      "explain",
+      "--profile",
+      "one",
+      "--request",
+      '{"domain":"r11.example.com"}',
+    ]);
+    assert.equal(shortHuman.status, 0);
+    assert.doesNotMatch(shortHuman.stdout, /missed routes omitted/);
+    assert.match(shortHuman.stdout, /routes\[0\]: miss/);
+    assert.match(shortHuman.stdout, /routes\[11\]: hit/);
+
+    // > 12 trace entries fold consecutive misses on hit and fallback, while JSON keeps full trace
+    await writeFile(join(root, "proxylang.config.ts"), makeConfig(20));
+    const hitHuman = run(root, [
+      "explain",
+      "--profile",
+      "one",
+      "--request",
+      '{"domain":"r18.example.com"}',
+    ]);
+    assert.equal(hitHuman.status, 0);
+    assert.match(hitHuman.stdout, /one: matched → DIRECT/);
+    assert.match(hitHuman.stdout, /\.\.\. \(17 missed routes omitted; use --json for full trace\)/);
+    assert.doesNotMatch(hitHuman.stdout, /routes\[0\]: miss/);
+    assert.match(hitHuman.stdout, /routes\[17\]: miss/);
+    assert.match(hitHuman.stdout, /routes\[18\]: hit/);
+
+    const hitJson = run(root, [
+      "explain",
+      "--profile",
+      "one",
+      "--request",
+      '{"domain":"r18.example.com"}',
+      "--json",
+    ]);
+    assert.equal(hitJson.status, 0);
+    const parsedHit = JSON.parse(hitJson.stdout) as { explanation: { trace: unknown[] } };
+    assert.equal(parsedHit.explanation.trace.length, 19);
+
+    const fallbackHuman = run(root, [
+      "explain",
+      "--profile",
+      "one",
+      "--request",
+      '{"domain":"none.example.com"}',
+    ]);
+    assert.equal(fallbackHuman.status, 0);
+    assert.match(fallbackHuman.stdout, /one: fallback → REJECT/);
+    assert.match(
+      fallbackHuman.stdout,
+      /\.\.\. \(19 missed routes omitted; use --json for full trace\)/,
+    );
+    assert.match(fallbackHuman.stdout, /routes\[19\]: miss/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// @feature docs/feature/build/cli.md#输出
+test("CLI build prints actionable hint when output directory is locked", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-cli-lock-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    await writeFile(join(root, "proxylang.config.ts"), config);
+    await mkdir(join(root, "generated", ".build-lock"), { recursive: true });
+    const human = run(root, ["build", "--validation"]);
+    assert.equal(human.status, 1);
+    assert.match(human.stdout, /OUTPUT_LOCKED/);
+    assert.match(human.stdout, /\.build-lock/);
+    const structured = json(root, ["build", "--validation"]);
+    assert.equal(structured.status, 1);
+    assert.equal(structured.result.code, "OUTPUT_LOCKED");
+    assert.match(structured.result.hint ?? "", /\.build-lock/);
+    await access(join(root, "generated", ".build-lock"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

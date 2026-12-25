@@ -15,7 +15,9 @@ CLI 只读取当前目录下的 `proxylang.config.ts`，加载规则见[项目�
 
 ## 输出
 
-默认输出给人读的文本，写到 stdout；诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径和源码位置。目标版本不匹配、Surge 节点协议不受支持以及 Surge 高风险/废弃警告也会附带说明文本；同一 Profile 下有多条 `EXTERNAL_RULESET_UNVERIFIED` 警告时，人读输出合并为单行摘要，`--json` 仍保留完整列表。构建缺少秘密时一次性报告全部缺失名称，并在非 `--validation` 模式下提示可使用 `--validation`。
+默认输出给人读的文本，写到 stdout；管道读取端提前关闭导致 `EPIPE` 时，进程以退出码 0 静默结束。诊断按 Profile 分组，每条一行，包含严重程度、错误码、路径、说明文本（与错误码不同时）和源码位置。同一 Profile 下有多条 `EXTERNAL_RULESET_UNVERIFIED` 警告时，人读输出合并为单行摘要，`--json` 仍保留完整列表。构建缺少秘密时一次性报告全部缺失名称，并在非 `--validation` 模式下提示可使用 `--validation`。
+
+`check` 人读输出在单份 Profile 的自动选择与规则集总项数不超过 4 时同行列出，超过 4 项时在标题行下折行缩进显示。`explain` 人读输出在 `trace` 超过 12 条时，折叠连续多条 `miss` 为单行摘要并保留前置上下文与命中或未知项；`--json` 保留完整 `trace`。
 
 加 `--json` 时 stdout 只有一个 JSON 对象：
 

@@ -156,19 +156,22 @@ export async function runBuild(
     await publishProfiles(files, output);
     return { published: true, exitCode: 0, code: "PUBLISHED", check, active };
   } catch (error) {
-    if (error instanceof SurgePublishError)
+    if (error instanceof SurgePublishError) {
+      const hint =
+        error.message === "PUBLISH_RECOVERY_REQUIRED"
+          ? "Preserve the lock, backup, generation and temporary pointer for manual recovery"
+          : error.message === "OUTPUT_LOCKED"
+            ? "Another build or prune holds .build-lock; if left by an interrupted run, confirm no process is active and check recovery state before removing .build-lock"
+            : undefined;
       return {
         published: error.published,
         exitCode: error.published || error.message === "PUBLISH_RECOVERY_REQUIRED" ? 2 : 1,
         code: error.message,
         check,
         ...(error.published ? { active } : {}),
-        ...(error.message === "PUBLISH_RECOVERY_REQUIRED"
-          ? {
-              hint: "Preserve the lock, backup, generation and temporary pointer for manual recovery",
-            }
-          : {}),
+        ...(hint ? { hint } : {}),
       };
+    }
     return {
       published: false,
       exitCode: 1,

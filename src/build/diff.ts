@@ -20,6 +20,7 @@ export type ProfileDiff = {
 
 const REDACTED = "<redacted>";
 const SECRET_OBJECT_KEYS = new Set([
+  "auth",
   "password",
   "uuid",
   "username",
@@ -30,18 +31,30 @@ const SECRET_OBJECT_KEYS = new Set([
   "preshared-key",
 ]);
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function scrubSecretLiterals(text: string, secrets: ReadonlySet<string>): string {
   if (!secrets.size) return text;
-  const values = [...secrets]
-    .flatMap((v) => {
-      const encoded = encodeURIComponent(v);
-      return encoded === v ? [v] : [v, encoded];
-    })
-    .filter((v) => v.length > 0)
-    .sort((a, b) => b.length - a.length);
-  let out = text;
-  for (const value of values) out = out.replaceAll(value, REDACTED);
-  return out;
+  const literals = new Set<string>();
+  for (const v of secrets) {
+    if (!v.length) continue;
+    literals.add(v);
+    literals.add(encodeURIComponent(v));
+    literals.add(new URLSearchParams([["k", v]]).toString().slice(2));
+  }
+  const present = [...literals].filter((v) => v !== REDACTED && text.includes(v));
+  if (!present.length) return text;
+  present.push(REDACTED);
+  const pattern = new RegExp(
+    present
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRegExp)
+      .join("|"),
+    "g",
+  );
+  return text.replace(pattern, REDACTED);
 }
 
 function redactObject(value: unknown): unknown {
@@ -50,7 +63,10 @@ function redactObject(value: unknown): unknown {
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value))
       out[key] =
-        SECRET_OBJECT_KEYS.has(key) && typeof item === "string" ? REDACTED : redactObject(item);
+        SECRET_OBJECT_KEYS.has(key) &&
+        (typeof item === "string" || typeof item === "number" || typeof item === "boolean")
+          ? REDACTED
+          : redactObject(item);
     return out;
   }
   return value;

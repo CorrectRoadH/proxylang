@@ -2,7 +2,7 @@
 // @concord-file
 // @concord-implements docs/feature/build/cli.md
 import { definitionDiagnostic, targetCatalog } from "./build/index.js";
-import type { CheckResult, ProfileDiff } from "./build/index.js";
+import type { CheckResult, ProfileDiff, Selection } from "./build/index.js";
 import type { Diagnostic } from "./model/types.js";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -19,27 +19,51 @@ import { lstat, stat, open } from "node:fs/promises";
 import { register } from "tsx/esm/api";
 import { register as registerCjs } from "tsx/cjs/api";
 let json = false;
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code === "EPIPE") process.exit(0);
+  throw error;
+});
 function print(value: unknown, text?: string) {
   process.stdout.write(
     json ? JSON.stringify(value, null, 2) + "\n" : (text ?? human(value)) + "\n",
   );
 }
 function diagnosticMessage(diagnostic: Diagnostic): string {
-  return (diagnostic.code === "TARGET_UNSUPPORTED" &&
-    (diagnostic.path === "target.version" || diagnostic.path === "surge.ipRewrite")) ||
-    (diagnostic.code === "PROTOCOL_UNSUPPORTED" && diagnostic.message !== diagnostic.code) ||
-    diagnostic.code === "SURGE_IP_REWRITE_REFLECT_REMOVED" ||
-    diagnostic.code === "SURGE_TUN_INCLUDED_ROUTES_WARNING" ||
-    diagnostic.code === "SURGE_IP_REWRITE_REFLECT_DEPRECATED"
-    ? `  ${diagnostic.message}`
-    : "";
+  const message = diagnostic.message?.replace(/\s+/g, " ").trim();
+  if (!message || message === diagnostic.code) return "";
+  return `  ${message}`;
+}
+function formatTraceEntry(entry: Explanation["trace"][number]): string {
+  return `  routes[${entry.index}]: ${entry.matched === null ? "unknown" : entry.matched ? "hit" : "miss"}${entry.origin ? `  ${entry.origin.file}:${entry.origin.line}:${entry.origin.column}` : ""}`;
+}
+function formatExplainTrace(trace: Explanation["trace"]): string[] {
+  if (trace.length <= 12) return trace.map(formatTraceEntry);
+  const lines: string[] = [];
+  let i = 0;
+  while (i < trace.length) {
+    if (trace[i]!.matched !== false) {
+      lines.push(formatTraceEntry(trace[i]!));
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < trace.length && trace[i]!.matched === false) i++;
+    const count = i - start;
+    if (count <= 2) {
+      for (let j = start; j < i; j++) lines.push(formatTraceEntry(trace[j]!));
+    } else {
+      lines.push(`  ... (${count - 1} missed routes omitted; use --json for full trace)`);
+      lines.push(formatTraceEntry(trace[i - 1]!));
+    }
+  }
+  return lines;
 }
 function human(value: unknown): string {
   if (!value || typeof value !== "object") return String(value);
   if ("explanation" in value) {
     const r = value as { profile: string; explanation: Explanation };
     const e = r.explanation;
-    return `${r.profile}: ${e.outcome}${e.exit ? " → " + e.exit : ""}${e.needs ? " needs: " + e.needs.kind + (e.needs.kind === "ruleSet" ? " " + e.needs.id : "") : ""}\n${e.trace.map((t) => `  routes[${t.index}]: ${t.matched === null ? "unknown" : t.matched ? "hit" : "miss"}${t.origin ? `  ${t.origin.file}:${t.origin.line}:${t.origin.column}` : ""}`).join("\n")}`;
+    return `${r.profile}: ${e.outcome}${e.exit ? " → " + e.exit : ""}${e.needs ? " needs: " + e.needs.kind + (e.needs.kind === "ruleSet" ? " " + e.needs.id : "") : ""}\n${formatExplainTrace(e.trace).join("\n")}`;
   }
   if ("diagnostics" in value)
     return (value as { diagnostics: Diagnostic[] }).diagnostics
@@ -127,21 +151,58 @@ function formatProfileDiagnostics(diagnostics: readonly Diagnostic[]): string[] 
   }
   return lines;
 }
+function wrapSelectionItems(label: string, items: readonly string[], maxWidth = 100): string[] {
+  const prefix = `  ${label}: `;
+  const indent = " ".repeat(prefix.length);
+  const lines: string[] = [];
+  let current = prefix;
+  for (const item of items) {
+    const separator = current === prefix || current === indent ? "" : ", ";
+    if (separator && current.length + separator.length + item.length > maxWidth) {
+      lines.push(`${current},`);
+      current = `${indent}${item}`;
+    } else {
+      current += `${separator}${item}`;
+    }
+  }
+  if (current !== prefix) lines.push(current);
+  return lines;
+}
+function formatProfileSelections(selections: readonly Selection[]): {
+  inline: string;
+  lines: string[];
+} {
+  const autos = selections
+    .filter((s) => s.kind === "algorithm")
+    .map((s) => `${s.group}→${s.algorithm}`);
+  const ruleSets = selections
+    .filter((s) => s.kind === "ruleSet")
+    .map((s) =>
+      s.nativeName === s.ruleSet
+        ? `${s.ruleSet}→${s.branch}`
+        : `${s.ruleSet}→${s.branch} (${s.nativeName})`,
+    );
+  const total = autos.length + ruleSets.length;
+  if (total === 0) return { inline: "", lines: [] };
+  if (total <= 4) {
+    const parts: string[] = [];
+    if (autos.length) parts.push(`auto: ${autos.join(", ")}`);
+    if (ruleSets.length) parts.push(`ruleSets: ${ruleSets.join(", ")}`);
+    return { inline: `  ${parts.join("; ")}`, lines: [] };
+  }
+  const lines: string[] = [];
+  if (autos.length) lines.push(...wrapSelectionItems("auto", autos));
+  if (ruleSets.length) lines.push(...wrapSelectionItems("ruleSets", ruleSets));
+  return { inline: "", lines };
+}
 function humanCheck(check: CheckResult): string {
   return (
     check.profiles
       .map((p) => {
-        const header = `${p.ok ? "✓" : "✗"} ${p.key}  ${p.target.engine} ${p.target.platform} ${p.target.version}${p.selections
-          .flatMap((s) =>
-            s.kind === "algorithm"
-              ? [`  auto: ${s.group}→${s.algorithm}`]
-              : s.kind === "ruleSet"
-                ? [`  ruleSets: ${s.ruleSet}→${s.branch} (${s.nativeName})`]
-                : [],
-          )
-          .join("")}`;
-        const diagLines = formatProfileDiagnostics(p.diagnostics);
-        return diagLines.length ? `${header}\n${diagLines.join("\n")}` : header;
+        const { inline, lines: selectionLines } = formatProfileSelections(p.selections);
+        const header = `${p.ok ? "✓" : "✗"} ${p.key}  ${p.target.engine} ${p.target.platform} ${p.target.version}${inline}`;
+        const detailLines = [...selectionLines, ...formatProfileDiagnostics(p.diagnostics)];
+        return detailLines.length ? `${header}\n${detailLines.join("\n")}` : header;
       })
       .join("\n") +
     `\ncases: ${check.cases.filter((c) => c.ok).length} passed, ${check.cases.filter((c) => !c.ok).length} failed\n${check.cases.map((c) => `  ${c.ok ? "✓" : "✗"} ${c.profile} "${c.name}": expected ${c.expected}, ${c.actual ? "got " + c.actual : c.outcome}${c.needs ? " needs: " + c.needs.kind + (c.needs.kind === "ruleSet" ? " " + c.needs.id : "") : ""}${c.route ? ` at routes[${c.route.index}]${c.route.origin ? ` ${c.route.origin.file}:${c.route.origin.line}:${c.route.origin.column}` : ""}` : ""}`).join("\n")}\n${check.code}`
@@ -434,6 +495,10 @@ async function main(args: string[]): Promise<number> {
 }
 try {
   process.exitCode = await main(process.argv.slice(2));
-} catch {
-  process.exitCode = failure("UNEXPECTED_FAILURE");
+} catch (error) {
+  if ((error as NodeJS.ErrnoException | undefined)?.code === "EPIPE") {
+    process.exitCode = 0;
+  } else {
+    process.exitCode = failure("UNEXPECTED_FAILURE");
+  }
 }

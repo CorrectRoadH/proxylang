@@ -45,15 +45,14 @@ export function checkTarget(
   if (resources.length > 1000) error("RESOURCE_LIMIT", "proxies");
   for (const [id, refs] of edges)
     for (const [index, ref] of refs.entries()) {
-      const path =
-        registry.get(id)?.type === "select" || registry.get(id)?.type === "urltest"
-          ? `groups.${id}.members[${index}]`
-          : `proxies.${id}.via`;
+      const owner = registry.get(id);
+      const isGroup = owner !== undefined && "members" in owner;
+      const path = isGroup ? `groups.${id}.members[${index}]` : `proxies.${id}.via`;
       if (!registry.has(ref) && !["DIRECT", "REJECT"].includes(ref))
         error("MISSING_REFERENCE", path);
       if (
         registry.get(ref)?.type === "sing-box-tailscale" &&
-        (t.engine !== "sing-box" || t.mode !== "standalone" || registry.get(id)?.type !== "select")
+        (t.engine !== "sing-box" || t.mode !== "standalone" || (isGroup && owner.type !== "select"))
       )
         error("ENDPOINT_REFERENCE_UNSUPPORTED", path);
     }
@@ -77,11 +76,33 @@ export function checkTarget(
     return limited;
   };
   if (resources.length <= 1000) for (const id of registry.keys()) visit(id);
+  const relayCache = new Map<string, boolean>(),
+    relayVisiting = new Set<string>();
+  const unsafeRelay = (id: string): boolean => {
+    const cached = relayCache.get(id);
+    if (cached !== undefined) return cached;
+    if (relayVisiting.has(id)) return false;
+    relayVisiting.add(id);
+    const item = registry.get(id);
+    const unsafe =
+      item !== undefined && "members" in item
+        ? item.members.some((member) => unsafeRelay(member))
+        : item !== undefined &&
+          "via" in item &&
+          item.via !== undefined &&
+          (tcp.get(item.via) ?? false);
+    relayVisiting.delete(id);
+    relayCache.set(id, unsafe);
+    return unsafe;
+  };
+  const requiresTcp = (id: string) =>
+    t.engine === "sing-box" && model.unsupportedUdp === "reject"
+      ? unsafeRelay(id)
+      : (tcp.get(id) ?? false);
   const action = (a: Action, path: string, udp: boolean) => {
     if (a.type === "route") {
       if (!registry.has(a.to)) error("MISSING_REFERENCE", path);
-      else if (udp && tcp.get(a.to) && model.unsupportedUdp !== "reject")
-        error("NETWORK_UNSUPPORTED", path);
+      else if (udp && requiresTcp(a.to)) error("NETWORK_UNSUPPORTED", path);
     }
   };
   model.rules.forEach((r, i) =>

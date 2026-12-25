@@ -43,9 +43,9 @@ const check = (conditions: readonly Condition[], t: Target = target) =>
     }),
   );
 // @feature docs/feature/profile/library/conditions.md#来源冲突与复用
-test("same sources deduplicate in route DFS order while per-use matching options are retained", () => {
+test("same sources deduplicate in route DFS order when effective resolve matches", () => {
   const first = source("first"),
-    second = source("second", { resolve: true });
+    second = source("second", { resolve: false });
   const result = check([match.any(match.domain("example.com"), match.not(first)), second, first]);
   assert.equal(result.ok, true);
   const selections = result.profiles[0]!.selections.filter((s) => s.kind === "ruleSet");
@@ -54,15 +54,38 @@ test("same sources deduplicate in route DFS order while per-use matching options
     { kind: "ruleSet", ruleSet: "second", branch: "singBox", nativeName: "first" },
   ]);
   assert.ok(Object.isFrozen(first));
+  const resolvedA = source("resolved-a", { resolve: true }),
+    resolvedB = source("resolved-b", { resolve: true });
+  const resolvedResult = check([resolvedA, resolvedB]);
+  assert.equal(resolvedResult.ok, true);
+  assert.deepEqual(
+    resolvedResult.profiles[0]!.selections.filter((s) => s.kind === "ruleSet"),
+    [
+      { kind: "ruleSet", ruleSet: "resolved-a", branch: "singBox", nativeName: "resolved-a" },
+      { kind: "ruleSet", ruleSet: "resolved-b", branch: "singBox", nativeName: "resolved-a" },
+    ],
+  );
 });
 // @feature docs/feature/profile/library/conditions.md#来源冲突与复用
-for (const field of ["format", "intervalSeconds"] as const)
+for (const field of ["format", "intervalSeconds", "resolve"] as const)
   test(`same URL with conflicting ${field} fails`, () => {
-    const result = check([
-      source("one"),
-      source("two", field === "format" ? { format: "source" } : { intervalSeconds: 3600 }),
-    ]);
+    const patch =
+      field === "format"
+        ? { format: "source" as const }
+        : field === "intervalSeconds"
+          ? { intervalSeconds: 3600 }
+          : { resolve: true };
+    const result = check([source("one"), source("two", patch)]);
     assert.ok(result.profiles[0]!.diagnostics.some((d) => d.code === "RULESET_SOURCE_CONFLICT"));
+    if (field === "resolve") {
+      const explicitFalse = check([
+        source("one", { resolve: false }),
+        source("two", { resolve: true }),
+      ]);
+      assert.ok(
+        explicitFalse.profiles[0]!.diagnostics.some((d) => d.code === "RULESET_SOURCE_CONFLICT"),
+      );
+    }
   });
 // @feature docs/feature/profile/library/README.md#规则集
 test("ruleSet id identity, missing sources, unsupported engines and missing definitions are distinct errors", () => {

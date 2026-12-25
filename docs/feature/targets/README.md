@@ -26,10 +26,10 @@ Surge Mac 6.12.0 之前和 iOS 6.0.0 之前不支持 VLESS，引用该协议的 
 
 | 能力 | Surge | sing-box | Mihomo | Stash |
 | --- | --- | --- | --- | --- |
-| 协议 | http、trojan、anytls、hysteria2、shadowsocks、vmess、vless（VLESS 需 Mac 6.12.0 或 iOS 6.0.0 起） | 同列协议，VLESS 扩展见输出页 | 同列协议，VLESS 为 TCP-only | 同列协议，VLESS 为 TCP-only |
+| 协议 | http、socks5、trojan、anytls、hysteria2、shadowsocks、vmess、vless（VLESS 需 Mac 6.12.0 或 iOS 6.0.0 起） | 同列协议，VLESS 扩展见输出页 | 同列协议，VLESS 为 TCP-only | 同列协议，VLESS 为 TCP-only |
 | 分组算法 | select、Smart | select、urltest | select、urltest | select |
 | `group.auto()` | Smart | urltest | urltest | 不支持 |
-| 分组成员中的隧道 | select 与 Smart 可以包含 Surge 隧道 | standalone 的 select 可以包含 Tailscale endpoint | 无隧道 | 无隧道 |
+| 分组成员与 `via` 中的隧道 | select、Smart 与节点 `via` 可以引用 Surge 隧道 | standalone 的 select 与节点 `via` 可以引用 Tailscale endpoint | 无隧道 | 无隧道 |
 | `match.processName` | 只在 macOS | 支持 | 支持 | 支持 |
 | `includeSniffed: true` | extended-matching | 需要 `singBox.domainMatching: "prefer-sniffed"` | 不支持 | 不支持 |
 | 规则集 | `surge` 分支 | `singBox` 分支 | `mihomo` 分支 | 不支持 |
@@ -47,8 +47,8 @@ Surge Mac 6.12.0 之前和 iOS 6.0.0 之前不支持 VLESS，引用该协议的 
 
 ## 资源图
 
-- 分组成员与节点的 `via` 构成一张依赖图，图中不能有环，包括“节点 → `via` 分组 → 成员节点”这样跨类型的环。
-- 节点的 TCP-only 属性沿所有可选路径传播：一个出口的任何可选路径上有 TCP-only 节点时，指向它的路由必须用 `match.network("tcp")` 限定，`fallback` 也不能指向它，除非 sing-box Profile 声明了 `singBox.unsupportedUdp: "reject"`。
+- 分组成员与节点的非内置 `via` 构成一张依赖图，图中不能有环，包括“节点 → `via` 分组 → 成员节点”这样跨类型的环。`via` 为 `outbound.direct` 时不加入依赖图。
+- 节点的 TCP-only 属性沿所有可选路径传播：一个出口的任何可选路径上有 TCP-only 节点时，指向它的路由必须用 `match.network("tcp")` 限定，`fallback` 也不能指向它。Surge 显式 `udp-policy-not-supported-behaviour: "REJECT"` 与 sing-box 的 `singBox.unsupportedUdp: "reject"` 仅豁免终端节点能力，不豁免 `via` 前置链路中的 TCP-only 路径。
 - 同一构建批次内，sing-box endpoint 的绝对状态目录彼此比较，相对状态目录也彼此比较。相同目录或按路径段互相包含均算重叠，包括不同 Profile 的声明。构建输出目录只与绝对状态目录比较。相对状态目录以客户端工作目录为基准。
 
 ## 原生名字
@@ -77,8 +77,8 @@ check 结果中的每条诊断有 `severity`、`code`、`profile`、`path`，能
 | `SECRET_UNDECLARED` | error | 引用的秘密不属于构建定义的秘密集合 |
 | `GROUP_CYCLE` | error | 分组成员与 `via` 构成环，诊断列出环上的全部 id |
 | `EXIT_UNSUPPORTED` | error | 内置出口不被目标支持，例如非 Surge 目标使用 `outbound.rejectDrop`；诊断指向路由出口、成员或 fallback 的实际路径 |
-| `MEMBER_TYPE_UNSUPPORTED` | error | 分组成员或 `via` 的类型不被目标允许，例如 URLTest 直接引用 Tailscale endpoint |
-| `TCP_ONLY_EXIT` | error | 出口的可选路径上有 TCP-only 节点，但路由没有限定 TCP，或者用作 `fallback`；Surge 显式 UDP 拒绝的终端节点例外见[Surge 契约](../profile/library/surge.md#不支持-udp-的出口)，`via` 不豁免 |
+| `MEMBER_TYPE_UNSUPPORTED` | error | 分组成员或 `via` 的类型不被目标允许，例如 URLTest 引用 Tailscale endpoint、fragment 下节点 `via` 引用 endpoint，或 `via` 传入 `REJECT*` |
+| `TCP_ONLY_EXIT` | error | 出口的可选路径上有 TCP-only 节点，但路由没有限定 TCP，或者用作 `fallback`；Surge 与 sing-box 的显式 UDP 拒绝策略仅豁免终端节点，`via` 前置链路不豁免 |
 | `PROTOCOL_UNSUPPORTED` | error | 节点协议不被目标支持 |
 | `PROXY_OPTION_UNSUPPORTED` | error | 节点选项不被目标支持，例如某个版本不支持的 vless 扩展 |
 | `GROUP_ALGORITHM_UNSUPPORTED` | error | 分组算法不被目标支持 |

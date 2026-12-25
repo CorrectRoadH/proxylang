@@ -153,7 +153,10 @@ test("builder forks keep protocol and referenced objects without mutating the ba
   assert.equal(a.via, relay);
   assert.equal(b.via, undefined);
   assert.equal(base.name, undefined);
-  throws(() => builder.via(outbound.direct as never), "INVALID_RESOURCE");
+  const direct = builder.via(outbound.direct).build();
+  assert.equal(direct.via, outbound.direct);
+  throws(() => builder.via({ builtin: "DIRECT" } as never), "INVALID_RESOURCE");
+  throws(() => builder.via("relay" as never), "INVALID_RESOURCE");
   throws(() => proxy.builder({ ...base }), "INVALID_RESOURCE");
   throws(
     () => defineProfile({ ...fixture(), proxies: [builder as never] }),
@@ -446,6 +449,34 @@ test("HTTP Surge testUrl is ignored on non-Surge targets while traffic-affecting
         groups: [],
         routes: [],
         fallback: portableTrojan,
+        ...ext,
+      } as never).ok,
+      true,
+    );
+  }
+  const portableSocks5 = proxy.socks5({
+    id: "portable-socks5",
+    server: "198.51.100.14",
+    port: 1080,
+    password: fixtureSecrets.TEST_PASSWORD,
+    surge: { udpRelay: true },
+  });
+  for (const [t, ext] of [
+    [target, {}],
+    [
+      { engine: "sing-box", platform: "linux", version: "1.14.4" },
+      { singBox: { mode: "fragment" } },
+    ],
+    [{ engine: "mihomo", platform: "linux", version: "1.19.34" }, {}],
+    [{ engine: "stash", platform: "macos", version: "5.0.0" }, {}],
+  ] as const) {
+    assert.equal(
+      check({
+        target: t,
+        proxies: [portableSocks5],
+        groups: [],
+        routes: [],
+        fallback: portableSocks5,
         ...ext,
       } as never).ok,
       true,

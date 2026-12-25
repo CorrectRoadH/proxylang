@@ -43,8 +43,8 @@ export function validateProxyOptions(
       "udpRelay" in surgeOptions &&
       surgeOptions.udpRelay === true &&
       (singBox
-        ? ["trojan", "anytls", "shadowsocks"].includes(node.type)
-        : ["trojan", "shadowsocks"].includes(node.type));
+        ? ["trojan", "anytls", "shadowsocks", "socks5"].includes(node.type)
+        : ["trojan", "shadowsocks", "socks5"].includes(node.type));
     const nonTrafficSurgeHint =
       node.type === "http" &&
       surgeOptions !== undefined &&

@@ -177,8 +177,12 @@ function nodeConstructor<K extends ProxyNode["type"]>(type: K) {
     const { name, via, ...rest } = input;
     if (name !== undefined && typeof name !== "string")
       throw new ProfileDefinitionError("INVALID_FIELD", ["name"]);
-    if (via !== undefined) requireKind(via, ["node", "group"]);
-    parsed(nodeSchema, { ...rest, type, ...(via ? { via: via.id } : {}) });
+    if (via !== undefined) requireKind(via, ["node", "group", "tunnel", "endpoint", "builtin"]);
+    parsed(nodeSchema, {
+      ...rest,
+      type,
+      ...(via && !("builtin" in via) ? { via: via.id } : {}),
+    });
     return created({ ...input, type }, "node") as Extract<ProxyNode, { type: K }>;
   };
 }

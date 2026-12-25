@@ -156,8 +156,8 @@ export function normalizeSurgeProfile(p: Profile) {
     ...(general === undefined ? {} : { general }),
     ...(mergedHosts.length ? { hosts: mergedHosts } : {}),
     nodes: nodes.map((n) => {
-      const { name: _name, ...rest } = n;
-      return { ...rest, ...("via" in rest && rest.via ? { via: rest.via.id } : {}) };
+      const { name: _name, via, ...rest } = n as import("./profile-types.js").ProxyNode;
+      return via && !("builtin" in via) ? { ...rest, via: via.id } : rest;
     }),
     tunnels: tunnels.map((t) => {
       const { name: _name, ...rest } = t;

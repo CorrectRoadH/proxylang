@@ -12,7 +12,7 @@
 | --- | --- |
 | 路由 `to`、`fallback`、案例 `expect` | `Exit` |
 | 分组 `members` | `Fragments<Exit>`；隧道与 endpoint 的分组限制见[目标能力](../../targets/README.md#能力) |
-| 节点 `via` | 节点或分组 |
+| 节点 `via` | 节点、分组、`SurgeTunnel`、`SingBoxEndpoint` 或 `outbound.direct`（按目标能力限制；`REJECT*` 报 `MEMBER_TYPE_UNSUPPORTED`） |
 | 请求假设 `hit`、`miss` | `ruleSet` 返回的规则集对象 |
 | 字段中的秘密 | `defineSecrets` 返回对象上的属性 |
 
@@ -82,9 +82,9 @@ const residential = proxy.http({
 });
 ```
 
-- `via` 接受节点或分组对象，不能是隧道或内置出口。需要按设备换中转时，把创建节点的代码写成以中转为参数的函数。
-- 中转对象必须列在同一份 Profile 中。分组成员与 `via` 一起构成依赖图，有环时报 `GROUP_CYCLE` 并列出环上的全部 id。
-- Surge 编码为 `underlying-proxy`，sing-box 编码为 `detour`。目标不支持的组合报 error，例如 Surge 上端口跳跃与 `via` 同用。
+- `via` 接受节点、分组、目标支持的隧道或 endpoint，以及 `outbound.direct`（视作无前置代理，省略原生中转字段且无需登记）；传入 `REJECT*` 报 `MEMBER_TYPE_UNSUPPORTED`。需要按设备换中转时，把创建节点的代码写成以中转为参数的函数。
+- 非内置中转对象必须列在同一份 Profile 中。分组成员与非内置 `via` 一起构成依赖图，有环时报 `GROUP_CYCLE` 并列出环上的全部 id。
+- Surge 编码为 `underlying-proxy`，sing-box 编码为 `detour`，Mihomo 与 Stash 编码为 `dialer-proxy`。目标不支持的组合报 error，例如 Surge 上端口跳跃与非直连 `via` 同用。
 
 ## 分组算法
 
@@ -132,7 +132,7 @@ defineRoutes({ when: cnDirect, to: outbound.direct });
 - `ruleSet` 返回一个条件，可以放进 `when`，也可以放进 `all`、`any`、`not`。
 - `id` 必填，在 Profile 内唯一，用于原生定义的 tag 或 provider 名、诊断，以及 CLI `explain` 请求中的假设。
 - `surge`、`singBox`、`mihomo` 分支至少写一个，各自的字段见[条件](conditions.md#规则集)。目标引擎没有对应分支时报 `RULESET_SOURCE_MISSING`；目标不支持规则集时报 `RULESET_UNSUPPORTED`。
-- 下载来源由分支的来源字段决定：sing-box 是 `url`、`format`、`intervalSeconds`；Mihomo 再加 `behavior`。`resolve`、`noResolve`、`includeSniffed` 是使用这个规则集的路由的匹配语义，不属于来源。
+- 下载来源由分支的来源字段决定：sing-box 是 `url`、`format`、`intervalSeconds` 与生效的 `resolve`（省略等同 `false`）；Mihomo 是 `url`、`format`、`intervalSeconds`、`behavior`。Surge 的 `noResolve`、`includeSniffed` 是使用这个规则集的路由的匹配语义，不属于来源。
 - sing-box 与 Mihomo 按来源去重：两个规则集对象的 `url`（按原字符串比较）相同、其它来源字段也相同时，只生成一个原生定义，名字取路由中先被引用的那个规则集的 id；“先被引用”按作者路由顺序、条件内从左到右深度优先确定。`url` 相同但其它来源字段不同时报 `RULESET_SOURCE_CONFLICT`。Surge 的规则集写在每条规则上，不需要去重。
 - 同一个规则集对象被多条路由引用不是重复，只生成一个定义。
 

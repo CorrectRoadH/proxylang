@@ -203,6 +203,7 @@ export const nodeSchema = z
       type: z.literal("socks5"),
       password: secretSchema,
       username: secretSchema.optional(),
+      surge: z.strictObject({ udpRelay: z.literal(true).optional() }).optional(),
     }),
     z.strictObject({
       ...nodeBase,

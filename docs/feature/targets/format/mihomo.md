@@ -8,7 +8,7 @@ Mihomo 1.19.34 在 macOS/Linux 生成 UTF-8 `.yaml`。节点、组和规则分�
 
 Trojan 显式 udp=true；SS 使用 ss/cipher/password、udp=true；HTTP、AnyTLS、VMess 与 VLESS 保守 TCP-only。显式 `tcpFastOpen` 编码 `tfo`；Trojan、AnyTLS、Hysteria2 及 VMess/VLESS 的显式 `skipCertVerify` 编码 `skip-cert-verify`。
 
-VMess 使用 uuid、cipher=aes-128-gcm、alterId=0；VMess/VLESS 设置 udp=false，TLS 使用 servername，WS 使用 network=ws、ws-opts.path/headers.Host。Hysteria2 使用 password、sni、skip-cert-verify，ports 用逗号分隔、hop-interval 为秒数。via 编为 dialer-proxy。
+VMess 使用 uuid、cipher=aes-128-gcm、alterId=0；VMess/VLESS 设置 udp=false，TLS 使用 servername，WS 使用 network=ws、ws-opts.path/headers.Host。Hysteria2 使用 password、sni、skip-cert-verify，ports 用逗号分隔、hop-interval 为秒数。`via` 编为 `dialer-proxy`，为 `outbound.direct` 时省略。
 
 select 编码 select，proxies 成员保持顺序；首成员为新配置初始选择，运行时持久选择由客户端拥有。urltest 编码 url-test，固定输出作者 URL、interval（默认 180 秒）、tolerance（默认 50 毫秒）。不添加 sing-box 的 idle_timeout 或 interrupt_exist_connections。
 

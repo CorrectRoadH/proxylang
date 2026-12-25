@@ -10,9 +10,9 @@
 
 ## 节点与分组
 
-HTTP 编码用户名和密码；Trojan、AnyTLS 编码密码、SNI 与显式 TLS/TFO/UDP 参数。SS 编码 `ss`、`encrypt-method`、`udp-relay=true`、`block-quic=off`，显式选项按[节点契约](../../profile/library/proxies.md#目标选项与-udp)覆盖。
+HTTP 与 SOCKS5 编码用户名和密码；Trojan、AnyTLS 编码密码、SNI 与显式 TLS/TFO/UDP 参数。Trojan 默认输出 `udp-relay=true`；AnyTLS 与 SOCKS5 仅在声明 `surge.udpRelay: true` 时输出 `udp-relay=true`，否则视为 TCP-only。SS 编码 `ss`、`encrypt-method`、`udp-relay=true`、`block-quic=off`，显式选项按[节点契约](../../profile/library/proxies.md#目标选项与-udp)覆盖。
 
-VMess UUID 编为 `username`，固定 `vmess-aead=true`、`encrypt-method=aes-128-gcm`，TLS 用 `tls`/`sni`，WS 用 `ws`/`ws-path`/`ws-headers`。Hysteria2 使用 `hysteria2`、`port-hopping`、`port-hopping-interval`，保留未声明字段的原生默认。链式代理使用 `underlying-proxy`。Mac 6.11.0 起，支持 UDP 转发的代理策略使用 `block-quic=auto` 时按自适应模式执行。
+VMess UUID 编为 `username`，固定 `vmess-aead=true`、`encrypt-method=aes-128-gcm`，TLS 用 `tls`/`sni`，WS 用 `ws`/`ws-path`/`ws-headers`。Hysteria2 使用 `hysteria2`、`port-hopping`、`port-hopping-interval`，保留未声明字段的原生默认。链式代理使用 `underlying-proxy`，支持节点、分组与已登记的 Surge 隧道，`via` 为 `outbound.direct` 时省略。Mac 6.11.0 起，支持 UDP 转发的代理策略使用 `block-quic=auto` 时按自适应模式执行。
 
 select 编码 `select`，Smart 编码 `smart`，成员按声明顺序，不插入默认测试参数。select 首成员是新配置的初始选择，运行时持久选择由客户端拥有。`group.auto()` 选择 Smart；固定 `group.urltest()` 不支持，不生成 URLTest 默认 URL、间隔或容差。
 

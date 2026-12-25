@@ -29,6 +29,6 @@ const relayGroup = defineProxyGroup({ id: "relay-group", algorithm: group.select
 
 ## 结果与边界
 
-对象引用保留身份和成员顺序，不隐式收集依赖。资源图包括 members 和 via，跨类型环同样失败；TCP-only 沿路径传播。隧道和 endpoint 按目标分别构造，endpoint 不能作为成员或 via。
+对象引用保留身份和成员顺序，不隐式收集依赖。资源图包括 members 和非内置 via，跨类型环同样失败；TCP-only 沿路径传播。隧道和 endpoint 按目标分别构造，登记后可用于目标允许的分组成员与节点 via；via 传入 `outbound.direct` 时视作无前置代理。
 
 builder 的分叉互不修改；未 build 的对象拒绝作为节点。秘密只在检查通过后的构建批次读取，错误不输出值。运行方拥有 endpoint 身份及状态目录，SDK 不注册网络身份。细节见[节点](../library/proxies.md)与[Surge 隧道](../library/surge.md)。

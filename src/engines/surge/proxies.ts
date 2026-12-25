@@ -79,7 +79,10 @@ export function surgeProxy(
       break;
   }
   if (node.tcpFastOpen !== undefined) params.push(`tfo=${node.tcpFastOpen}`);
-  if (node.type === "trojan" || (node.type === "anytls" && node.surge?.udpRelay))
+  if (
+    node.type === "trojan" ||
+    ((node.type === "anytls" || node.type === "socks5") && node.surge?.udpRelay)
+  )
     params.push("udp-relay=true");
   if (node.type === "shadowsocks")
     params.push(
@@ -89,6 +92,7 @@ export function surgeProxy(
   if (
     node.type !== "shadowsocks" &&
     node.type !== "http" &&
+    node.type !== "socks5" &&
     "surge" in node &&
     node.surge?.blockQuic !== undefined
   )

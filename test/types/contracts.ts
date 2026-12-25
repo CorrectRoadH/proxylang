@@ -86,18 +86,62 @@ void forged;
 defineRoutes({ when: match.domain("example.com"), to: "edge" });
 // @ts-expect-error group members are objects only
 defineProxyGroup({ id: "invalid", algorithm: group.select(), members: ["edge"] });
-// @ts-expect-error via is a node or group, not an id
+// @ts-expect-error via is an exit resource, not an id
 proxy.trojan({ ...edge, via: "relay" });
-// @ts-expect-error builtins are not valid via resources
-proxy.builder(edge).via(outbound.direct);
+proxy.builder(edge).via(outbound.direct).build();
+proxy.trojan({ ...edge, via: outbound.direct });
 const tunnel = surge.tailscale({
   id: "mesh",
   sectionName: "Example",
   authKey: secrets.TEST_PASSWORD,
   hostname: "example-device",
 });
-// @ts-expect-error tunnels are not valid via resources
-proxy.builder(edge).via(tunnel);
+proxy.builder(edge).via(tunnel).build();
+proxy.http({
+  id: "http-via-tunnel",
+  server: "192.0.2.10",
+  port: 8080,
+  password: secrets.TEST_PASSWORD,
+  via: tunnel,
+});
+const endpoint = singbox.tailscale({
+  id: "sb-mesh",
+  hostname: "example-device",
+  stateDirectory: "identities/mesh",
+  acceptRoutes: true,
+  bootstrapResolver: "192.0.2.53",
+});
+proxy.builder(edge).via(endpoint).build();
+proxy.http({
+  id: "http-via-endpoint",
+  server: "192.0.2.10",
+  port: 8080,
+  password: secrets.TEST_PASSWORD,
+  via: endpoint,
+});
+proxy.socks5({
+  id: "socks-udp",
+  server: "192.0.2.10",
+  port: 1080,
+  password: secrets.TEST_PASSWORD,
+  surge: { udpRelay: true },
+});
+proxy.socks5({
+  id: "socks-bad-udp",
+  server: "192.0.2.10",
+  port: 1080,
+  password: secrets.TEST_PASSWORD,
+  // @ts-expect-error socks5 surge.udpRelay only accepts true
+  surge: { udpRelay: false },
+});
+proxy.socks5({
+  id: "socks-bad-quic",
+  server: "192.0.2.10",
+  port: 1080,
+  password: secrets.TEST_PASSWORD,
+  // @ts-expect-error socks5 does not accept blockQuic
+  surge: { blockQuic: "off" },
+});
 // @ts-expect-error label is replaced by name
 proxy.builder(edge).label("Old");
 // @ts-expect-error application metadata is not protocol data

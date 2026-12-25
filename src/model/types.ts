@@ -98,6 +98,7 @@ export type Socks5Node = ProxyBase & {
   readonly password: Secret;
   readonly username?: Secret;
   readonly serverName?: never;
+  readonly surge?: { readonly udpRelay?: true };
 };
 export type HttpNode = ProxyBase & {
   readonly type: "http";

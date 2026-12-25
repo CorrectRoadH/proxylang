@@ -1,10 +1,10 @@
 // @concord-file
 // @concord-implements docs/feature/profile/library/proxies.md#builder
-import type { ProxyNode, ProxyGroup } from "../model/profile-types.js";
+import type { Exit, ProxyNode } from "../model/profile-types.js";
 import { created, requireKind } from "./data.js";
 import { ProfileDefinitionError } from "../model/definitions.js";
 export type ProxyBuilder<N extends ProxyNode> = {
-  readonly via: (exit: ProxyNode | ProxyGroup) => ProxyBuilder<N>;
+  readonly via: (exit: Exit) => ProxyBuilder<N>;
   readonly name: (text: string) => ProxyBuilder<N>;
   readonly tcpFastOpen: (enabled: boolean) => ProxyBuilder<N>;
   readonly build: () => N;
@@ -13,8 +13,8 @@ export function proxyBuilder<N extends ProxyNode>(node: N): ProxyBuilder<N> {
   requireKind(node, ["node"]);
   const fork = (patch: object) => proxyBuilder(created({ ...node, ...patch }, "node") as N);
   return Object.freeze({
-    via: (value: ProxyNode | ProxyGroup) => {
-      requireKind(value, ["node", "group"]);
+    via: (value: Exit) => {
+      requireKind(value, ["node", "group", "tunnel", "endpoint", "builtin"]);
       return fork({ via: value });
     },
     name: (text: string) => {

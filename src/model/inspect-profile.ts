@@ -174,8 +174,22 @@ export function inspectProfile(
               }),
         });
     } else if ("via" in resource && resource.via) {
-      reference(resource.via, path + ".via", resource);
-      edges.set(resource, [resource.via]);
+      const via = resource.via;
+      const viaKind = kindOf(via);
+      if (viaKind === "builtin") {
+        if ("builtin" in via && via.builtin !== "DIRECT")
+          error("MEMBER_TYPE_UNSUPPORTED", path + ".via", resource);
+      } else {
+        reference(via, path + ".via", resource);
+        if (viaKind === "tunnel" && profile.target.engine !== "surge")
+          error("TUNNEL_UNSUPPORTED", path + ".via", resource);
+        if (
+          viaKind === "endpoint" &&
+          (profile.target.engine !== "sing-box" || profile.singBox?.mode === "fragment")
+        )
+          error("MEMBER_TYPE_UNSUPPORTED", path + ".via", resource);
+        edges.set(resource, [via]);
+      }
     }
   }
   const active: object[] = [];
@@ -220,14 +234,16 @@ export function inspectProfile(
     tcpCache.set(exit, tcp);
     return tcp;
   };
-  const rejectUnsupportedSurgeUdp =
-    profile.target.engine === "surge" &&
-    profile.surge?.general?.["udp-policy-not-supported-behaviour"] === "REJECT";
+  const rejectUnsupportedUdp =
+    (profile.target.engine === "surge" &&
+      profile.surge?.general?.["udp-policy-not-supported-behaviour"] === "REJECT") ||
+    (profile.target.engine === "sing-box" && profile.singBox?.unsupportedUdp === "reject");
   const relayCache = new Map<object, boolean>();
   const relayVisiting = new Set<object>();
   // @concord-code
   // @concord-implements docs/feature/profile/library/surge.md#不支持-udp-的出口
-  const unsafeSurgeRelay = (exit: Exit): boolean => {
+  // @concord-implements docs/feature/profile/library/sing-box.md#版本与模式矩阵
+  const unsafeRelay = (exit: Exit): boolean => {
     const cached = relayCache.get(exit);
     if (cached !== undefined) return cached;
     if (relayVisiting.has(exit)) return false;
@@ -235,21 +251,21 @@ export function inspectProfile(
     // Only terminal capability is exempt. Every possible preceding hop stays strict.
     const unsafe =
       kindOf(exit) === "group"
-        ? (edges.get(exit) ?? []).some((member) => unsafeSurgeRelay(member as Exit))
-        : "via" in exit && exit.via !== undefined && tcpOnly(exit.via);
+        ? (edges.get(exit) ?? []).some((member) => unsafeRelay(member as Exit))
+        : "via" in exit &&
+          exit.via !== undefined &&
+          kindOf(exit.via) !== "builtin" &&
+          tcpOnly(exit.via);
     relayVisiting.delete(exit);
     relayCache.set(exit, unsafe);
     return unsafe;
   };
-  const requiresTcp = (exit: Exit) =>
-    rejectUnsupportedSurgeUdp ? unsafeSurgeRelay(exit) : tcpOnly(exit);
-  if (!(profile.target.engine === "sing-box" && profile.singBox?.unsupportedUdp === "reject")) {
-    profile.routes.forEach((route, i) => {
-      if (requiresTcp(route.to) && truthPossibilities(route.when as Match, "udp").includes(true))
-        error("TCP_ONLY_EXIT", `routes[${i}].to`, route);
-    });
-    if (requiresTcp(profile.fallback)) error("TCP_ONLY_EXIT", "fallback", profile);
-  }
+  const requiresTcp = (exit: Exit) => (rejectUnsupportedUdp ? unsafeRelay(exit) : tcpOnly(exit));
+  profile.routes.forEach((route, i) => {
+    if (requiresTcp(route.to) && truthPossibilities(route.when as Match, "udp").includes(true))
+      error("TCP_ONLY_EXIT", `routes[${i}].to`, route);
+  });
+  if (requiresTcp(profile.fallback)) error("TCP_ONLY_EXIT", "fallback", profile);
   const secretRefs = new Set<SecretRef>();
   const scanned = new WeakSet<object>();
   function scan(value: unknown, path: string, owner: unknown) {
@@ -336,6 +352,7 @@ export function inspectProfile(
       format,
       source.intervalSeconds ?? 86400,
       "behavior" in source ? source.behavior : undefined,
+      branch === "singBox" ? Boolean("resolve" in source && source.resolve) : undefined,
     ]);
     const previous = sources.get(source.url);
     if (previous && previous.signature !== signature) error("RULESET_SOURCE_CONFLICT", path, set);

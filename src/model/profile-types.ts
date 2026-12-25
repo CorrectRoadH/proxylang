@@ -36,7 +36,7 @@ type PublicSecrets<T> = T extends Secret
       : T;
 type NodeOf<N> = N extends NativeNode
   ? Omit<PublicSecrets<N>, "via" | "label"> & {
-      readonly via?: ProxyNode | ProxyGroup;
+      readonly via?: Exit;
       readonly name?: string;
     } & SDK<"node">
   : never;

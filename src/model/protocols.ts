@@ -4,7 +4,9 @@ import type { ProxyNode, Engine } from "./types.js";
 export function nodeIsTcpOnly(node: ProxyNode, engine: Engine): boolean {
   return (
     node.type === "http" ||
-    (node.type === "anytls" && engine !== "surge" && engine !== "sing-box") ||
+    (node.type === "anytls" &&
+      (engine === "surge" ? node.surge?.udpRelay !== true : engine !== "sing-box")) ||
+    (engine === "surge" && node.type === "socks5" && node.surge?.udpRelay !== true) ||
     node.type === "vmess" ||
     (node.type === "vless" &&
       engine !== "surge" &&

@@ -30,7 +30,7 @@
 
 `cacheFile` 是布尔值。true 开启原生 `experimental.cache_file`，false 不生成；默认 `cache.db` 归客户端稳定工作目录，SDK 不创建或删除。无缓存时下载失败拒绝启动，有效缓存可跨重启复用，更新失败处理沿用客户端行为。
 
-`unsupportedUdp: "reject"` 允许路由和 fallback 的候选含 TCP-only 节点；选中该出口时由原生拒绝 UDP，不切换为直连。它不改变节点能力，也不保证测速算法选择相同节点。省略时检查仍拒绝可能到达 TCP-only 路径的 UDP。
+`unsupportedUdp: "reject"` 仅豁免终端节点不支持 UDP，允许路由和 fallback 的候选含 TCP-only 终端节点或包含此类节点的分组；选中该出口时由原生拒绝 UDP，不切换为直连。此豁免不沿 `via` 传播，前置链路存在 TCP-only 路径时仍报 `TCP_ONLY_EXIT`。它不改变节点能力，也不保证测速算法选择相同节点。省略时检查仍拒绝可能到达 TCP-only 路径的 UDP。
 
 ## TUN
 

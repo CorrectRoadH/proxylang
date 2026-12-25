@@ -69,7 +69,7 @@ surge: {
 
 两种隧道的 sectionName 都匹配 `^[A-Za-z][A-Za-z0-9_-]{0,127}$`，Profile 内唯一。SDK 生成 Proxy 行与专属 section，保留显式字段，不管理运行身份、登录或连接。
 
-select 和 Smart 都可包含 Surge 隧道；Smart 不能包含分组或内置出口。Surge 隧道不能用作 `via`。名称、编码和逻辑选项位置见[Surge 输出](../../targets/format/surge.md)。
+select、Smart 与节点的 `via` 都可引用已登记的 Surge 隧道（节点 `via` 编码为 `underlying-proxy=<隧道原生名>`）；Smart 不能包含分组或内置出口。名称、编码和逻辑选项位置见[Surge 输出](../../targets/format/surge.md)。
 
 ## 分组测试参数
 

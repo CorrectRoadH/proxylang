@@ -9,7 +9,16 @@ import { createServer } from "node:http";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { parse, stringify } from "yaml";
-import { defineBuild, runBuild } from "proxylang";
+import {
+  defineBuild,
+  defineProfile,
+  defineRoutes,
+  match,
+  outbound,
+  proxy,
+  runBuild,
+  singbox,
+} from "proxylang";
 import { fixtureSecrets, scenarioProfile, scenarios } from "../fixtures/scenarios.js";
 const exec = promisify(execFile),
   enabled = process.env.PROXYLANG_NATIVE_CHECK === "1";
@@ -272,6 +281,117 @@ test.skipIf(!enabled)(
         http.close(() => done());
         http.closeAllConnections();
       });
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  20000,
+);
+
+// @feature docs/feature/targets/format/sing-box.md#分组与协议
+test.skipIf(!enabled)(
+  "native sing-box 1.14.4 accepts outbound detour to Tailscale endpoint and direct via omission",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "proxylang-native-via-"));
+    try {
+      const endpoint = singbox.tailscale({
+        id: "home-ep",
+        name: "Home Mesh",
+        hostname: "test-device",
+        stateDirectory: "identities/home-ep",
+        acceptRoutes: true,
+        bootstrapResolver: "192.0.2.53",
+      });
+      const viaEp = proxy.http({
+        id: "via-ep",
+        server: "192.0.2.20",
+        port: 8080,
+        password: fixtureSecrets.TEST_PASSWORD,
+        via: endpoint,
+      });
+      const viaDirect = proxy.socks5({
+        id: "via-direct",
+        server: "192.0.2.21",
+        port: 1080,
+        password: fixtureSecrets.TEST_PASSWORD,
+        surge: { udpRelay: true },
+        via: outbound.direct,
+      });
+      const built = await runBuild(
+        defineBuild({
+          outDir: root,
+          profiles: {
+            fixture: defineProfile({
+              target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+              singBox: {
+                mode: "standalone",
+                listener: { port: 16900, resolver: "192.0.2.53" },
+                unsupportedUdp: "reject",
+              },
+              proxies: [endpoint, viaEp, viaDirect],
+              groups: [],
+              routes: defineRoutes({ when: match.domain("mesh.example"), to: viaEp }),
+              fallback: viaDirect,
+            }),
+          },
+          secrets: fixtureSecrets,
+        }),
+        { validation: true },
+      );
+      assert.equal(built.published, true, JSON.stringify(built));
+      const file = join(built.active!, "fixture.json");
+      const { stdout, stderr } = await exec(
+        resolve(".cache/native/sing-box-1.14.4"),
+        ["check", "-c", file],
+        { cwd: root, timeout: 15000 },
+      );
+      assert.doesNotMatch(stdout + stderr, /deprecat/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  20000,
+);
+
+// @feature docs/feature/targets/format/mihomo.md#名字节点和分组
+test.skipIf(!enabled)(
+  "native mihomo 1.19.34 accepts socks5 with Surge udpRelay and via: outbound.direct",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "proxylang-native-mihomo-via-"));
+    try {
+      const node = proxy.socks5({
+        id: "via-direct",
+        server: "192.0.2.21",
+        port: 1080,
+        password: fixtureSecrets.TEST_PASSWORD,
+        surge: { udpRelay: true },
+        via: outbound.direct,
+      });
+      const built = await runBuild(
+        defineBuild({
+          outDir: root,
+          profiles: {
+            fixture: defineProfile({
+              target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+              mihomo: { mode: "standalone", listener: { port: 16900, resolver: "192.0.2.53" } },
+              proxies: [node],
+              groups: [],
+              routes: defineRoutes({ when: match.domain("example.com"), to: node }),
+              fallback: node,
+            }),
+          },
+          secrets: fixtureSecrets,
+        }),
+        { validation: true },
+      );
+      assert.equal(built.published, true, JSON.stringify(built));
+      const file = join(built.active!, "fixture.yaml");
+      const { stdout, stderr } = await exec(
+        resolve(".cache/native/mihomo-1.19.34"),
+        ["-t", "-d", root, "-f", file],
+        { cwd: root, timeout: 15000 },
+      );
+      assert.doesNotMatch(stdout + stderr, /deprecat/i);
+    } finally {
       await rm(root, { recursive: true, force: true });
     }
   },

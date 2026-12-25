@@ -88,10 +88,13 @@ export function normalizeProfile(profile: Profile): NormalizedProfile {
       const parsed = endpointSchema.safeParse(native);
       if (!parsed.success) fail("INVALID_RESOURCE_DEFINITION");
       endpoints.push(parsed.data!);
+    } else if (item.type === "tailscale" || item.type === "wireguard") {
+      fail("INVALID_RESOURCE_DEFINITION");
     } else {
-      const { name: _name, ...native } = item;
-      if ("via" in native && native.via) Object.assign(native, { via: native.via.id });
-      const parsed = nodeSchema.safeParse(native);
+      const { name: _name, via, ...native } = item;
+      const parsed = nodeSchema.safeParse(
+        via && !("builtin" in via) ? { ...native, via: via.id } : native,
+      );
       if (!parsed.success) fail("INVALID_RESOURCE_DEFINITION");
       nodes.push(parsed.data as ProxyNode);
     }

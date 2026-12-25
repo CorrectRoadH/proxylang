@@ -81,9 +81,9 @@ URL 最长 2048 字符，禁止认证、fragment、空白、控制字符、逗�
 
 同一对象可被多条路由引用，不改变路由顺序或次数。不同对象使用同一个 id 报 `DUPLICATE_ID`。目标缺分支报 `RULESET_SOURCE_MISSING`；Stash 使用规则集报 `RULESET_UNSUPPORTED`。
 
-sing-box 以原字符串 `url`、`format`、`intervalSeconds` 去重；Mihomo 再比较 `behavior`。同 URL 的其它来源字段不一致报 `RULESET_SOURCE_CONFLICT`。代表名取路由顺序、条件从左到右深度优先首次引用的对象 id。
+sing-box 以原字符串 `url`、`format`、`intervalSeconds` 与生效的 `resolve`（省略等同 `false`）去重；Mihomo 以 `url`、`format`、`intervalSeconds`、`behavior` 去重。同 URL 的其它来源字段不一致报 `RULESET_SOURCE_CONFLICT`。代表名取路由顺序、条件从左到右深度优先首次引用的对象 id。
 
-Surge 不生成共享资源定义，但同一 URL 的格式与有效更新间隔必须一致；省略间隔与显式 86400 的来源相同。URL 按原字符串比较。`includeSniffed`、`noResolve`、`resolve` 属于匹配语义，不参与来源比较；不同选项的路由分别保留。
+Surge 不生成共享资源定义，但同一 URL 的格式与有效更新间隔必须一致；省略间隔与显式 86400 的来源相同。URL 按原字符串比较。Surge 的 `includeSniffed`、`noResolve` 属于匹配语义，不参与来源比较；不同选项的路由分别保留。
 
 ## DNS 规则
 

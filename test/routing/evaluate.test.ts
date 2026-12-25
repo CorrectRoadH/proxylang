@@ -14,7 +14,7 @@ import {
   type Target,
   type Assumptions,
 } from "proxylang";
-import { combine, type Truth } from "../../src/routing/evaluate.js";
+import { combine, evaluate, type Truth } from "../../src/routing/evaluate.js";
 const surgeTarget = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
 const make = (when: Condition, target: Target = surgeTarget) => {
   const common = {
@@ -336,4 +336,169 @@ test("single-child all/any retain nested resolution semantics", () => {
     assert.equal(explain(condition, { ip: "192.0.2.7" }).outcome, "matched");
     assert.equal(explain(condition, { ip: "2001:db8::1" }).outcome, "fallback");
   }
+});
+
+// @feature docs/feature/routing-cases/README.md#域名与嗅探
+test("evaluate matches domain and domainSuffix case-insensitively across candidates and rule values", () => {
+  const run = (
+    when: Parameters<typeof evaluate>[0]["rules"][number]["when"],
+    request: RouteRequest,
+    options: {
+      target?: Target;
+      domainMatching?: "prefer-sniffed";
+    } = {},
+  ) =>
+    evaluate(
+      {
+        target: options.target ?? surgeTarget,
+        ...(options.domainMatching ? { domainMatching: options.domainMatching } : {}),
+        rules: [{ index: 0, when, exit: "DIRECT" }],
+        fallback: "REJECT",
+        ruleSets: new Map(),
+      },
+      request,
+      new Map(),
+    );
+
+  assert.equal(
+    run({ type: "domain", value: "Example.COM", resolves: false }, { domain: "example.com" })
+      .outcome,
+    "matched",
+  );
+  assert.equal(
+    run({ type: "domain", value: "example.com", resolves: false }, { domain: "EXAMPLE.COM" })
+      .outcome,
+    "matched",
+  );
+  assert.equal(
+    run({ type: "domain", value: "Example.COM", resolves: false }, { domain: "other.example" })
+      .outcome,
+    "fallback",
+  );
+  assert.equal(
+    run(
+      { type: "domainSuffix", value: "Example.COM", resolves: false },
+      { domain: "Sub.Example.Com" },
+    ).outcome,
+    "matched",
+  );
+  assert.equal(
+    run({ type: "domainSuffix", value: "Example.COM", resolves: false }, { domain: "example.com" })
+      .outcome,
+    "matched",
+  );
+  assert.equal(
+    run(
+      { type: "domainSuffix", value: "Example.COM", resolves: false },
+      { domain: "notexample.com" },
+    ).outcome,
+    "fallback",
+  );
+  assert.equal(
+    run(
+      { type: "domain", value: "Sniff.Example.COM", includeSniffed: true, resolves: false },
+      { domain: "other.example", sniffedDomain: "sniff.example.com" },
+    ).outcome,
+    "matched",
+  );
+  assert.equal(
+    run(
+      { type: "domainSuffix", value: "Sniff.Example.COM", includeSniffed: true, resolves: false },
+      { domain: "other.example", sniffedDomain: "Api.Sniff.Example.COM" },
+    ).outcome,
+    "matched",
+  );
+  assert.equal(
+    run(
+      { type: "domainSuffix", value: "Example.COM", resolves: false },
+      { domain: "other.example", sniffedDomain: "SUB.example.com" },
+      {
+        target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+        domainMatching: "prefer-sniffed",
+      },
+    ).outcome,
+    "matched",
+  );
+});
+
+// @feature docs/feature/routing-cases/README.md#假设
+test("assumptions restMiss marks remaining canonical rule sets as miss after validating hit and miss", () => {
+  const first = ruleSet({ id: "first", surge: { url: "https://rules.example.com/first" } });
+  const second = ruleSet({ id: "second", surge: { url: "https://rules.example.com/second" } });
+  const foreign = ruleSet({ id: "foreign", surge: { url: "https://rules.example.com/foreign" } });
+  const surgeProfile = defineProfile({
+    target: surgeTarget,
+    proxies: [],
+    groups: [],
+    routes: [
+      defineRoutes({ when: surge.ruleSets.lan, to: outbound.reject }),
+      defineRoutes({ when: first, to: outbound.rejectDrop }),
+      defineRoutes({ when: second, to: outbound.direct }),
+    ],
+    fallback: outbound.rejectNoDrop,
+  });
+
+  const allMiss = explainProfile(surgeProfile, {}, { restMiss: true });
+  assert.ok(allMiss.ok, JSON.stringify(allMiss));
+  assert.equal(allMiss.explanation.outcome, "fallback");
+  assert.equal(allMiss.explanation.exit, "REJECT-NO-DROP");
+
+  const hitSecond = explainProfile(surgeProfile, {}, { hit: [second], restMiss: true });
+  assert.ok(hitSecond.ok, JSON.stringify(hitSecond));
+  assert.equal(hitSecond.explanation.outcome, "matched");
+  assert.equal(hitSecond.explanation.exit, "DIRECT");
+  assert.equal(hitSecond.explanation.route?.index, 2);
+
+  const disabled = explainProfile(surgeProfile, {}, { restMiss: false });
+  assert.ok(disabled.ok, JSON.stringify(disabled));
+  assert.equal(disabled.explanation.outcome, "indeterminate");
+  assert.deepEqual(disabled.explanation.needs, { kind: "ruleSet", id: "surge:lan" });
+
+  const invalidType = explainProfile(surgeProfile, {}, { restMiss: "yes" as never });
+  assert.ok(!invalidType.ok);
+  assert.deepEqual(
+    invalidType.diagnostics.map((d) => [d.code, d.path]),
+    [["INVALID_ASSUMPTIONS", "assume.restMiss"]],
+  );
+
+  const conflict = explainProfile(
+    surgeProfile,
+    {},
+    { hit: [first], miss: [first], restMiss: true },
+  );
+  assert.ok(!conflict.ok);
+  assert.ok(conflict.diagnostics.some((d) => d.code === "INVALID_ASSUMPTIONS"));
+
+  const unknown = explainProfile(surgeProfile, {}, { hit: [foreign], restMiss: true });
+  assert.ok(!unknown.ok);
+  assert.ok(unknown.diagnostics.some((d) => d.code === "ASSUMPTION_UNKNOWN_RULESET"));
+
+  const sharedSource = {
+    url: "https://rules.example.com/shared.json",
+    format: "source" as const,
+    intervalSeconds: 86400,
+  };
+  const primary = ruleSet({ id: "primary", singBox: sharedSource });
+  const alias = ruleSet({ id: "alias", singBox: sharedSource });
+  const other = ruleSet({
+    id: "other",
+    singBox: { ...sharedSource, url: "https://rules.example.com/other.json" },
+  });
+  const singBoxProfile = defineProfile({
+    target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+    singBox: { mode: "fragment" },
+    proxies: [],
+    groups: [],
+    routes: [
+      defineRoutes({ when: other, to: outbound.reject }),
+      defineRoutes({ when: primary, to: outbound.direct }),
+      defineRoutes({ when: alias, to: outbound.reject }),
+    ],
+    fallback: outbound.reject,
+  });
+  const dedupHit = explainProfile(singBoxProfile, {}, { hit: [alias], restMiss: true });
+  assert.ok(dedupHit.ok, JSON.stringify(dedupHit));
+  assert.equal(dedupHit.explanation.outcome, "matched");
+  assert.equal(dedupHit.explanation.exit, "DIRECT");
+  assert.equal(dedupHit.explanation.route?.index, 1);
 });

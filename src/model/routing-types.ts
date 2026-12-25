@@ -17,6 +17,7 @@ export type RouteRequest = {
 export type Assumptions = {
   readonly hit?: readonly RuleSet[];
   readonly miss?: readonly RuleSet[];
+  readonly restMiss?: boolean;
 };
 export type RouteCase = {
   readonly name: string;

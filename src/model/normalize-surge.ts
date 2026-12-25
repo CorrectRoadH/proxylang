@@ -120,7 +120,7 @@ function surgeCondition(
     if (c.engine !== "surge") throw new ProfileDefinitionError("PROFILE_CONDITION_UNSUPPORTED");
     if (depth && c.intervalSeconds !== undefined)
       throw new ProfileDefinitionError("RULESET_COMPOSITION_UNSUPPORTED");
-    const { engine: _engine, id: _id, ...fields } = c;
+    const { engine: _engine, ...fields } = c;
     return { ...fields, type: "ruleSet" };
   }
   if (c.type === "ruleSet") return { type: "ruleSet", format: "rule-set", builtin: c.builtin };

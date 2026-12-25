@@ -23,9 +23,11 @@ export function prepareAssumptions(
     !input ||
     typeof input !== "object" ||
     Array.isArray(input) ||
-    Object.keys(input).some((k) => !["hit", "miss"].includes(k))
+    Object.keys(input).some((k) => !["hit", "miss", "restMiss"].includes(k))
   )
     return { values, errors: [{ code: "INVALID_ASSUMPTIONS", path: "assume" }] };
+  if (input.restMiss !== undefined && typeof input.restMiss !== "boolean")
+    errors.push({ code: "INVALID_ASSUMPTIONS", path: "assume.restMiss" });
   for (const field of ["hit", "miss"] as const) {
     const refs = input[field];
     if (refs === undefined) continue;
@@ -46,5 +48,8 @@ export function prepareAssumptions(
       else values.set(canonical, value);
     });
   }
+  if (input.restMiss === true)
+    for (const canonical of model.ruleSets.values())
+      if (!values.has(canonical)) values.set(canonical, false);
   return { values, errors };
 }

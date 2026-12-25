@@ -531,3 +531,312 @@ test("VLESS and explicit TLS fingerprints have distinct Mac and iOS release boun
     );
   }
 });
+
+// @feature docs/feature/targets/README.md#诊断
+test("Surge emits per-deduplicated EXTERNAL_RULESET_UNVERIFIED warnings aligned with sing-box and mihomo", () => {
+  const first = ruleSet({
+    id: "first",
+    surge: { url: "https://rules.example.com/a.txt" },
+    singBox: { url: "https://rules.example.com/a.json", format: "source", intervalSeconds: 86400 },
+    mihomo: {
+      url: "https://rules.example.com/a.yaml",
+      format: "yaml",
+      behavior: "domain",
+      intervalSeconds: 86400,
+    },
+  });
+  const alias = ruleSet({
+    id: "alias",
+    surge: { url: "https://rules.example.com/a.txt", noResolve: true },
+    singBox: { url: "https://rules.example.com/a.json", format: "source", intervalSeconds: 86400 },
+    mihomo: {
+      url: "https://rules.example.com/a.yaml",
+      format: "yaml",
+      behavior: "domain",
+      intervalSeconds: 86400,
+    },
+  });
+  const second = ruleSet({
+    id: "second",
+    surge: { url: "https://rules.example.com/b.txt" },
+    singBox: { url: "https://rules.example.com/b.json", format: "source", intervalSeconds: 86400 },
+    mihomo: {
+      url: "https://rules.example.com/b.yaml",
+      format: "yaml",
+      behavior: "domain",
+      intervalSeconds: 86400,
+    },
+  });
+  const surgeProfile = defineProfile({
+    target: surgeTarget,
+    proxies: [],
+    groups: [],
+    routes: [
+      defineRoutes({ when: surge.ruleSets.lan, to: outbound.direct }),
+      defineRoutes({ when: [first, alias, match.not(second)], to: outbound.reject }),
+    ],
+    fallback: outbound.direct,
+  });
+  const singBoxProfile = defineProfile({
+    target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+    singBox: { mode: "fragment" },
+    proxies: [],
+    groups: [],
+    routes: defineRoutes({ when: [first, alias, match.not(second)], to: outbound.reject }),
+    fallback: outbound.direct,
+  });
+  const mihomoProfile = defineProfile({
+    target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+    mihomo: { mode: "fragment" },
+    proxies: [],
+    groups: [],
+    routes: defineRoutes({ when: [first, alias, match.not(second)], to: outbound.reject }),
+    fallback: outbound.direct,
+  });
+  for (const profile of [surgeProfile, singBoxProfile, mihomoProfile]) {
+    const result = make(profile);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const warnings = result.diagnostics.filter((d) => d.code === "EXTERNAL_RULESET_UNVERIFIED");
+    assert.deepEqual(
+      warnings.map((d) => [d.severity, d.path, d.message]),
+      [
+        ["warning", "ruleSets.first", "External content is owned by the client"],
+        ["warning", "ruleSets.second", "External content is owned by the client"],
+      ],
+      profile.target.engine,
+    );
+  }
+});
+
+// @feature docs/feature/targets/README.md#诊断
+test("SHADOWED_ROUTE warns on strictly shadowed top-level atomic routes without failing check", () => {
+  const rsA = ruleSet({
+    id: "rs-a",
+    surge: { url: "https://rules.example.com/a.txt", includeSniffed: true },
+    singBox: {
+      url: "https://rules.example.com/a.json",
+      format: "source",
+      intervalSeconds: 86400,
+      resolve: true,
+    },
+    mihomo: {
+      url: "https://rules.example.com/a.yaml",
+      format: "yaml",
+      behavior: "domain",
+      intervalSeconds: 86400,
+    },
+  });
+  const rsANarrow = ruleSet({
+    id: "rs-a-narrow",
+    surge: { url: "https://rules.example.com/a.txt", noResolve: true },
+    singBox: {
+      url: "https://rules.example.com/a.json",
+      format: "source",
+      intervalSeconds: 86400,
+    },
+    mihomo: {
+      url: "https://rules.example.com/a.yaml",
+      format: "yaml",
+      behavior: "domain",
+      intervalSeconds: 86400,
+    },
+  });
+  const surgeProfile = defineProfile({
+    target: surgeTarget,
+    proxies: [],
+    groups: [],
+    routes: [
+      ...defineRoutes({ when: match.domain("exact.example"), to: outbound.direct }),
+      ...defineRoutes({ when: match.domain("exact.example"), to: outbound.reject }),
+      ...defineRoutes({
+        when: match.domainSuffix("example.com", { includeSniffed: true }),
+        to: outbound.direct,
+      }),
+      ...defineRoutes({ when: match.domain("example.com"), to: outbound.reject }),
+      ...defineRoutes({ when: match.domain("api.example.com"), to: outbound.reject }),
+      ...defineRoutes({ when: match.domainSuffix("sub.example.com"), to: outbound.reject }),
+      ...defineRoutes({ when: match.ipCidr("192.0.2.0/24"), to: outbound.direct }),
+      ...defineRoutes({
+        when: match.ipCidr("192.0.2.0/24", { noResolve: true }),
+        to: outbound.reject,
+      }),
+      ...defineRoutes({ when: match.ipCidr("2001:db8::/32"), to: outbound.direct }),
+      ...defineRoutes({
+        when: surge.match.ipCidr6("2001:db8:0::/32", { noResolve: true }),
+        to: outbound.reject,
+      }),
+      ...defineRoutes({ when: surge.match.ipAsn(64512), to: outbound.direct }),
+      ...defineRoutes({
+        when: surge.match.ipAsn(64512, { noResolve: true }),
+        to: outbound.reject,
+      }),
+      ...defineRoutes({ when: match.sourceIp("192.0.2.1"), to: outbound.direct }),
+      ...defineRoutes({ when: match.sourceIp("192.0.2.1/32"), to: outbound.reject }),
+      ...defineRoutes({ when: match.processName("Example"), to: outbound.direct }),
+      ...defineRoutes({ when: match.processName("Example"), to: outbound.reject }),
+      ...defineRoutes({ when: surge.match.macAddress("02:ab:00:00:00:01"), to: outbound.direct }),
+      ...defineRoutes({ when: surge.match.macAddress("02:AB:00:00:00:01"), to: outbound.reject }),
+      ...defineRoutes({ when: match.port(80, 90), to: outbound.direct }),
+      ...defineRoutes({ when: match.port(85), to: outbound.reject }),
+      ...defineRoutes({ when: match.sourcePort(2000, 2010), to: outbound.direct }),
+      ...defineRoutes({ when: match.sourcePort(2000, 2010), to: outbound.reject }),
+      ...defineRoutes({ when: match.network("udp"), to: outbound.direct }),
+      ...defineRoutes({ when: match.network("udp"), to: outbound.reject }),
+      ...defineRoutes({ when: surge.ruleSets.lan, to: outbound.direct }),
+      ...defineRoutes({ when: surge.ruleSets.lan, to: outbound.reject }),
+      ...defineRoutes({ when: rsA, to: outbound.direct }),
+      ...defineRoutes({ when: rsANarrow, to: outbound.reject }),
+    ],
+    fallback: outbound.direct,
+  });
+  const surgeResult = make(surgeProfile);
+  assert.equal(surgeResult.ok, true, JSON.stringify(surgeResult));
+  const shadowed = surgeResult.diagnostics.filter((d) => d.code === "SHADOWED_ROUTE");
+  assert.deepEqual(
+    shadowed.map((d) => [d.severity, d.path, d.message]),
+    [
+      ["warning", "routes[1]", "Route is shadowed by routes[0]"],
+      ["warning", "routes[3]", "Route is shadowed by routes[2]"],
+      ["warning", "routes[4]", "Route is shadowed by routes[2]"],
+      ["warning", "routes[5]", "Route is shadowed by routes[2]"],
+      ["warning", "routes[7]", "Route is shadowed by routes[6]"],
+      ["warning", "routes[9]", "Route is shadowed by routes[8]"],
+      ["warning", "routes[11]", "Route is shadowed by routes[10]"],
+      ["warning", "routes[13]", "Route is shadowed by routes[12]"],
+      ["warning", "routes[15]", "Route is shadowed by routes[14]"],
+      ["warning", "routes[17]", "Route is shadowed by routes[16]"],
+      ["warning", "routes[19]", "Route is shadowed by routes[18]"],
+      ["warning", "routes[21]", "Route is shadowed by routes[20]"],
+      ["warning", "routes[23]", "Route is shadowed by routes[22]"],
+      ["warning", "routes[25]", "Route is shadowed by routes[24]"],
+      ["warning", "routes[27]", "Route is shadowed by routes[26]"],
+    ],
+  );
+  assert.ok(shadowed.every((d) => d.origin?.file.endsWith("diagnostics.test.ts")));
+
+  for (const engine of ["sing-box", "mihomo"] as const) {
+    const target =
+      engine === "sing-box"
+        ? ({ engine: "sing-box", platform: "linux", version: "1.14.4" } as const)
+        : ({ engine: "mihomo", platform: "linux", version: "1.19.34" } as const);
+    const p = defineProfile({
+      target,
+      ...(engine === "sing-box"
+        ? { singBox: { mode: "fragment" } }
+        : { mihomo: { mode: "fragment" } }),
+      proxies: [],
+      groups: [],
+      routes: defineRoutes({ when: [rsA, rsANarrow], to: outbound.direct }),
+      fallback: outbound.direct,
+    } as never);
+    const r = make(p);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(
+      r.diagnostics.filter((d) => d.code === "SHADOWED_ROUTE").map((d) => [d.path, d.message]),
+      [["routes[1]", "Route is shadowed by routes[0]"]],
+      engine,
+    );
+  }
+});
+
+// @feature docs/feature/targets/README.md#诊断
+test("SHADOWED_ROUTE avoids false positives for compound conditions, narrower options and distinct targets", () => {
+  const rsNoResolve = ruleSet({
+    id: "rs-no-resolve",
+    surge: { url: "https://rules.example.com/same.txt", noResolve: true },
+    singBox: {
+      url: "https://rules.example.com/same.json",
+      format: "source",
+      intervalSeconds: 86400,
+    },
+  });
+  const rsResolves = ruleSet({
+    id: "rs-resolves",
+    surge: { url: "https://rules.example.com/same.txt" },
+    singBox: {
+      url: "https://rules.example.com/same.json",
+      format: "source",
+      intervalSeconds: 86400,
+      resolve: true,
+    },
+  });
+  const rsSniffed = ruleSet({
+    id: "rs-sniffed",
+    surge: { url: "https://rules.example.com/same.txt", includeSniffed: true },
+  });
+  const surgeSafe = defineProfile({
+    target: surgeTarget,
+    proxies: [],
+    groups: [],
+    routes: [
+      ...defineRoutes({
+        when: [
+          match.all(match.domain("compound.example"), match.network("tcp")),
+          match.domain("compound.example"),
+          match.all(match.domain("compound.example"), match.network("udp")),
+          match.not(match.domain("neg.example")),
+          match.not(match.domain("neg.example")),
+          match.domain("narrow.example"),
+          match.domainSuffix("narrow.example"),
+          match.domain("sniff.example"),
+          match.domain("sniff.example", { includeSniffed: true }),
+          match.domainSuffix("example.com"),
+          match.domain("notexample.com"),
+          match.domain("sub.example.com", { includeSniffed: true }),
+          match.ipCidr("192.0.2.0/24", { noResolve: true }),
+          match.ipCidr("192.0.2.0/24"),
+          surge.match.ipCidr6("2001:db8::/32", { noResolve: true }),
+          surge.match.ipCidr6("2001:db8::/32"),
+          surge.match.ipAsn(64512, { noResolve: true }),
+          surge.match.ipAsn(64512),
+          match.processName("Example"),
+          match.processName("example"),
+          match.port(80, 90),
+          match.port(85, 95),
+          surge.ruleSets.lan,
+          surge.ruleSets.system,
+          rsNoResolve,
+          rsResolves,
+          rsSniffed,
+        ],
+        to: outbound.direct,
+      }),
+    ],
+    fallback: outbound.direct,
+  });
+  const surgeResult = make(surgeSafe);
+  assert.equal(surgeResult.ok, true, JSON.stringify(surgeResult));
+  assert.deepEqual(
+    surgeResult.diagnostics.filter((d) => d.code === "SHADOWED_ROUTE"),
+    [],
+  );
+
+  const singBoxSafe = defineProfile({
+    target: { engine: "sing-box", platform: "linux", version: "1.14.4" },
+    singBox: { mode: "fragment" },
+    proxies: [],
+    groups: [],
+    routes: defineRoutes({ when: [rsNoResolve, rsResolves], to: outbound.direct }),
+    fallback: outbound.direct,
+  });
+  assert.deepEqual(
+    make(singBoxSafe).diagnostics.filter((d) => d.code === "SHADOWED_ROUTE"),
+    [],
+  );
+
+  const mihomoSafe = defineProfile({
+    target: { engine: "mihomo", platform: "linux", version: "1.19.34" },
+    mihomo: { mode: "fragment" },
+    proxies: [],
+    groups: [],
+    routes: defineRoutes({
+      when: [match.ipCidr("192.0.2.0/24"), match.ipCidr("192.0.2.0/24", { noResolve: false })],
+      to: outbound.direct,
+    }),
+    fallback: outbound.direct,
+  });
+  assert.deepEqual(
+    make(mihomoSafe).diagnostics.filter((d) => d.code === "SHADOWED_ROUTE"),
+    [],
+  );
+});

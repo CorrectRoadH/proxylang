@@ -267,6 +267,7 @@ export type SurgeCondition = { readonly noResolve?: boolean } & (
   | (NoSniff & { readonly type: "not"; readonly condition: SurgeCondition })
   | {
       readonly type: "ruleSet";
+      readonly id?: string;
       readonly format: "rule-set" | "domain-set";
       readonly url?: string;
       readonly builtin?: "LAN" | "SYSTEM";
@@ -315,6 +316,7 @@ export const conditionSchema: z.ZodType<SurgeCondition> = z.lazy(
       z
         .strictObject({
           type: z.literal("ruleSet"),
+          id: idSchema.optional(),
           format: z.enum(["rule-set", "domain-set"]),
           url: url.optional(),
           builtin: z.enum(["LAN", "SYSTEM"]).optional(),

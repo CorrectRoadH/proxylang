@@ -237,6 +237,43 @@ for (const scope of ["module", "commonjs"])
       await rm(root, { recursive: true, force: true });
     }
   });
+// @feature docs/feature/build/cli.md#explain
+test("CLI explain supports top-level restMiss and rejects non-boolean values", async () => {
+  const root = await mkdtemp(join(tmpdir(), "proxylang-explain-restmiss-"));
+  try {
+    await writeFile(join(root, "package.json"), '{"type":"module"}');
+    await writeFile(
+      join(root, "proxylang.config.ts"),
+      `import {defineBuild,defineProfile,defineRoutes,ruleSet,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
+const first=ruleSet({id:'first',surge:{url:'https://rules.example.com/a.txt'}});
+const second=ruleSet({id:'second',surge:{url:'https://rules.example.com/b.txt'}});
+export default defineBuild({profiles:{one:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[],groups:[],routes:[...defineRoutes({when:first,to:outbound.reject}),...defineRoutes({when:second,to:outbound.direct})],fallback:outbound.rejectDrop})}});`,
+    );
+    const args = ["explain", "--profile", "one"];
+    const invoke = (request: unknown) => {
+      const r = run(root, [...args, "--request", JSON.stringify(request), "--json"]);
+      return { status: r.status, result: JSON.parse(r.stdout) };
+    };
+    const allMiss = invoke({ restMiss: true });
+    assert.equal(allMiss.status, 0);
+    assert.equal(allMiss.result.explanation.outcome, "fallback");
+    assert.equal(allMiss.result.explanation.exit, "REJECT-DROP");
+    const hitSecond = invoke({ ruleSets: { second: true }, restMiss: true });
+    assert.equal(hitSecond.status, 0);
+    assert.equal(hitSecond.result.explanation.outcome, "matched");
+    assert.equal(hitSecond.result.explanation.exit, "DIRECT");
+    assert.equal(hitSecond.result.explanation.route.index, 1);
+    const disabled = invoke({ restMiss: false });
+    assert.equal(disabled.status, 0);
+    assert.equal(disabled.result.explanation.outcome, "indeterminate");
+    assert.deepEqual(disabled.result.explanation.needs, { kind: "ruleSet", id: "first" });
+    const invalid = invoke({ restMiss: "yes" });
+    assert.equal(invalid.status, 1);
+    assert.deepEqual(invalid.result, { ok: false, code: "INVALID_REQUEST", paths: ["restMiss"] });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 // @feature docs/feature/build/cli.md#输出
 test("CLI check/build expose failed cases while explain remains usable for a valid profile", async () => {
   const root = await mkdtemp(join(tmpdir(), "proxylang-cli-cases-"));
@@ -301,27 +338,36 @@ test("CLI human check collapses multiple EXTERNAL_RULESET_UNVERIFIED warnings wh
     await writeFile(
       join(root, "proxylang.config.ts"),
       `import {defineBuild,defineProfile,defineRoutes,ruleSet,outbound} from ${JSON.stringify(resolve("dist/index.js"))};
-const first=ruleSet({id:'first',singBox:{url:'https://rules.example.com/a.json',format:'source',intervalSeconds:86400}});
-const second=ruleSet({id:'second',singBox:{url:'https://rules.example.com/b.json',format:'source',intervalSeconds:86400}});
-export default defineBuild({profiles:{gateway:defineProfile({target:{engine:'sing-box',platform:'linux',version:'1.14.4'},singBox:{mode:'fragment'},proxies:[],groups:[],routes:defineRoutes({when:[first,second],to:outbound.reject}),fallback:outbound.direct})}});`,
+const first=ruleSet({id:'first',surge:{url:'https://rules.example.com/a.txt'},singBox:{url:'https://rules.example.com/a.json',format:'source',intervalSeconds:86400}});
+const alias=ruleSet({id:'alias',surge:{url:'https://rules.example.com/a.txt',noResolve:true},singBox:{url:'https://rules.example.com/a.json',format:'source',intervalSeconds:86400}});
+const second=ruleSet({id:'second',surge:{url:'https://rules.example.com/b.txt'},singBox:{url:'https://rules.example.com/b.json',format:'source',intervalSeconds:86400}});
+export default defineBuild({profiles:{gateway:defineProfile({target:{engine:'sing-box',platform:'linux',version:'1.14.4'},singBox:{mode:'fragment'},proxies:[],groups:[],routes:defineRoutes({when:[first,alias,second],to:outbound.reject}),fallback:outbound.direct}),laptop:defineProfile({target:{engine:'surge',platform:'macos',version:'6.12.0'},proxies:[],groups:[],routes:defineRoutes({when:[first,alias,second],to:outbound.reject}),fallback:outbound.direct})}});`,
     );
     const human = run(root, ["check"]);
     assert.equal(human.status, 0);
-    assert.match(
+    assert.equal(
+      human.stdout.match(
+        /warning EXTERNAL_RULESET_UNVERIFIED  2 external rule sets \(use --json for details\)/g,
+      )?.length,
+      2,
       human.stdout,
-      /warning EXTERNAL_RULESET_UNVERIFIED  2 external rule sets \(use --json for details\)/,
     );
     const structured = json(root, ["check"]);
     assert.equal(structured.status, 0);
     const profiles = (
       structured.result as {
-        profiles: { diagnostics: { code: string }[] }[];
+        profiles: { key: string; diagnostics: { code: string; path: string }[] }[];
       }
     ).profiles;
-    assert.equal(
-      profiles[0]!.diagnostics.filter((d) => d.code === "EXTERNAL_RULESET_UNVERIFIED").length,
-      2,
-    );
+    for (const profile of profiles) {
+      assert.deepEqual(
+        profile.diagnostics
+          .filter((d) => d.code === "EXTERNAL_RULESET_UNVERIFIED")
+          .map((d) => d.path),
+        ["ruleSets.first", "ruleSets.second"],
+        profile.key,
+      );
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

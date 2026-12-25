@@ -97,6 +97,8 @@ check 结果中的每条诊断有 `severity`、`code`、`profile`、`path`，能
 | `ENDPOINT_STATE_OVERLAP` | error | 状态目录按[资源图](#资源图)规则重叠 |
 | `DUPLICATE_NATIVE_NAME` | error | 两个资源的原生名字相同，或与内置出口名相同 |
 | `NAME_UNSAFE` | error | 原生名字包含该引擎格式的分隔符或控制字符 |
+| `EXTERNAL_RULESET_UNVERIFIED` | warning | 每个去重后的外部规则集各一条，路径为 `ruleSets.<id>`，提示规则集内容由客户端拉取并负责，不阻断检查或发布 |
+| `SHADOWED_ROUTE` | warning | 顶层原子路由的条件被前序顶层原子路由严格完全遮蔽，路径为 `routes[i]`，不阻断检查或发布 |
 
 各引擎输出页中还可以定义专属诊断码，但不能与本表重名。
 

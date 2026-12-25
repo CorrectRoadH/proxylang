@@ -26,8 +26,9 @@
 | --- | --- | --- |
 | `hit` | `readonly RuleSet[]` | 假设命中的规则集，写 `ruleSet` 返回的对象或 `surge.ruleSets.*` 常量 |
 | `miss` | `readonly RuleSet[]` | 假设不命中的规则集 |
+| `restMiss` | `boolean` | 可选；为 `true` 时在校验 `hit` 与 `miss` 后将本 Profile 用到的其余规则集自动标记为不命中 |
 
-同一个规则集同时出现在 `hit` 与 `miss` 中时，`INVALID_ASSUMPTIONS`。规则集按对象身份识别；其它约束见[假设](README.md#假设)。CLI 的请求 JSON 用 `"ruleSets": { "<id>": true | false }` 表达同样的假设，Surge 内置规则集的 id 是 `surge:lan` 与 `surge:system`。
+同一个规则集同时出现在 `hit` 与 `miss` 中，或 `restMiss` 不是布尔值时，报 `INVALID_ASSUMPTIONS`。规则集按对象身份识别；其它约束见[假设](README.md#假设)。CLI 的请求 JSON 用 `"ruleSets": { "<id>": true | false }` 与可选顶层 `"restMiss": true | false` 表达同样的假设，Surge 内置规则集的 id 是 `surge:lan` 与 `surge:system`。
 
 ## `RouteCase`
 

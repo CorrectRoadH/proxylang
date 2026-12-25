@@ -1,6 +1,7 @@
 // @concord-file
 // @concord-implements docs/feature/profile/library/README.md#引用规则
 // @concord-implements docs/feature/targets/README.md#诊断
+import ipaddr from "ipaddr.js";
 import { nodeIsTcpOnly } from "./protocols.js";
 import { truthPossibilities } from "./network.js";
 import type {
@@ -45,6 +46,15 @@ export function inspectProfile(
   const error = (code: string, path: string, object: unknown, message = code) =>
     diagnostics.push({
       severity: "error",
+      code,
+      profile: key,
+      path,
+      message,
+      origin: originOf(object) ?? originOf(profile),
+    });
+  const warn = (code: string, path: string, object: unknown, message = code) =>
+    diagnostics.push({
+      severity: "warning",
       code,
       profile: key,
       path,
@@ -300,6 +310,7 @@ export function inspectProfile(
   profile.proxies.forEach((r) => scan(r, `proxies.${r.id}`, r));
   if (profile.surge) scan(profile.surge, "surge", profile);
   const sources = new Map<string, { signature: string; nativeName: string }>();
+  const conflictedUrls = new Set<string>();
   const mapped = new Map<ExternalRuleSet, NativeRuleSet>();
   const usedSets = new Set<RuleSet>();
   const branch =
@@ -367,7 +378,10 @@ export function inspectProfile(
       branch === "singBox" ? Boolean("resolve" in source && source.resolve) : undefined,
     ]);
     const previous = sources.get(source.url);
-    if (previous && previous.signature !== signature) error("RULESET_SOURCE_CONFLICT", path, set);
+    if (previous && previous.signature !== signature) {
+      conflictedUrls.add(source.url);
+      error("RULESET_SOURCE_CONFLICT", path, set);
+    }
     const nativeName = previous && branch !== "surge" ? previous.nativeName : set.id;
     if (!previous) sources.set(source.url, { signature, nativeName: set.id });
     if (!usedSets.has(set)) {
@@ -390,6 +404,196 @@ export function inspectProfile(
   const rules = profile.routes.map((route, i) => {
     reference(route.to, `routes[${i}].to`, route);
     return { ...route, when: lower(route.when, `routes[${i}].when`) };
+  });
+  const ipResolves = (noResolve: boolean | undefined): boolean =>
+    profile.target.engine === "surge" || profile.target.engine === "sing-box"
+      ? noResolve !== true
+      : profile.target.engine === "mihomo" || profile.target.engine === "stash"
+        ? noResolve === false
+        : false;
+  const normalizeIpOrCidr = (value: string): string => {
+    try {
+      if (value.includes("/")) {
+        const [network, bits] = ipaddr.parseCIDR(value);
+        return `${network.kind()}:${network.toNormalizedString()}/${bits}`;
+      }
+      const address = ipaddr.parse(value);
+      return `${address.kind()}:${address.toNormalizedString()}/${address.kind() === "ipv4" ? 32 : 128}`;
+    } catch {
+      return value.toLowerCase();
+    }
+  };
+  const domainSuffixChain = (lowerValue: string): string[] => {
+    const parts = [lowerValue];
+    let dot = lowerValue.indexOf(".");
+    while (dot !== -1) {
+      parts.push(lowerValue.slice(dot + 1));
+      dot = lowerValue.indexOf(".", dot + 1);
+    }
+    return parts;
+  };
+  const domains = new Map<string, { index: number; includeSniffed: boolean }[]>();
+  const domainSuffixes = new Map<string, { index: number; includeSniffed: boolean }[]>();
+  const ipCidrs = new Map<string, { index: number; resolves: boolean }[]>();
+  const ipAsns = new Map<number, { index: number; resolves: boolean }[]>();
+  const sourceIps = new Map<string, number>();
+  const processNames = new Map<string, number>();
+  const macAddresses = new Map<string, number>();
+  const networks = new Map<string, number>();
+  const builtinRuleSets = new Map<string, number>();
+  const externalRuleSets = new Map<string, { index: number; native: NativeRuleSet }[]>();
+  const ports: { index: number; from: number; to: number }[] = [];
+  const sourcePorts: { index: number; from: number; to: number }[] = [];
+  const addBucket = <K, V>(map: Map<K, V[]>, bucketKey: K, entry: V) => {
+    const list = map.get(bucketKey);
+    if (list) list.push(entry);
+    else map.set(bucketKey, [entry]);
+  };
+  const firstShadow = (condition: Condition): number | undefined => {
+    if (condition.type === "all" || condition.type === "any" || condition.type === "not")
+      return undefined;
+    if (
+      profile.target.engine !== "surge" &&
+      ["ruleSet", "ipAsn", "ipCidr6", "macAddress"].includes(condition.type)
+    )
+      return undefined;
+    switch (condition.type) {
+      case "domain":
+      case "domainSuffix": {
+        const lowerValue = condition.value.toLowerCase();
+        const includeSniffed = Boolean(condition.includeSniffed);
+        let earliest: number | undefined;
+        const checkList = (entries: { index: number; includeSniffed: boolean }[] | undefined) => {
+          if (!entries) return;
+          for (const entry of entries) {
+            if (entry.includeSniffed || !includeSniffed) {
+              if (earliest === undefined || entry.index < earliest) earliest = entry.index;
+              break;
+            }
+          }
+        };
+        if (condition.type === "domain") checkList(domains.get(lowerValue));
+        for (const suffix of domainSuffixChain(lowerValue)) checkList(domainSuffixes.get(suffix));
+        return earliest;
+      }
+      case "ipCidr":
+      case "ipCidr6": {
+        const resolves = ipResolves(condition.noResolve);
+        const entries = ipCidrs.get(normalizeIpOrCidr(condition.value));
+        return entries?.find((e) => e.resolves || !resolves)?.index;
+      }
+      case "ipAsn": {
+        const resolves = ipResolves(condition.noResolve);
+        const entries = ipAsns.get(condition.value);
+        return entries?.find((e) => e.resolves || !resolves)?.index;
+      }
+      case "sourceIp":
+        return sourceIps.get(normalizeIpOrCidr(condition.value));
+      case "processName":
+        return processNames.get(condition.value);
+      case "macAddress":
+        return macAddresses.get(condition.value.toLowerCase());
+      case "port":
+      case "sourcePort": {
+        const to = condition.to ?? condition.from;
+        const list = condition.type === "port" ? ports : sourcePorts;
+        return list.find((e) => e.from <= condition.from && to <= e.to)?.index;
+      }
+      case "network":
+        return networks.get(condition.value);
+      case "ruleSet":
+        return builtinRuleSets.get(condition.id);
+      case "ruleSetSource": {
+        const native = mapped.get(condition);
+        if (!native || conflictedUrls.has(native.url)) return undefined;
+        const canonical = sources.get(native.url)?.nativeName ?? native.id;
+        const entries = externalRuleSets.get(canonical);
+        return entries?.find(({ native: prev }) => {
+          if (prev.engine === "surge" && native.engine === "surge") {
+            if (!prev.includeSniffed && native.includeSniffed) return false;
+            if (prev.noResolve === true && native.noResolve !== true) return false;
+            return true;
+          }
+          if (prev.engine === "sing-box" && native.engine === "sing-box") {
+            return Boolean(prev.resolve) || !native.resolve;
+          }
+          return true;
+        })?.index;
+      }
+    }
+  };
+  const recordAtom = (condition: Condition, index: number) => {
+    if (condition.type === "all" || condition.type === "any" || condition.type === "not") return;
+    if (
+      profile.target.engine !== "surge" &&
+      ["ruleSet", "ipAsn", "ipCidr6", "macAddress"].includes(condition.type)
+    )
+      return;
+    switch (condition.type) {
+      case "domain":
+        addBucket(domains, condition.value.toLowerCase(), {
+          index,
+          includeSniffed: Boolean(condition.includeSniffed),
+        });
+        break;
+      case "domainSuffix":
+        addBucket(domainSuffixes, condition.value.toLowerCase(), {
+          index,
+          includeSniffed: Boolean(condition.includeSniffed),
+        });
+        break;
+      case "ipCidr":
+      case "ipCidr6":
+        addBucket(ipCidrs, normalizeIpOrCidr(condition.value), {
+          index,
+          resolves: ipResolves(condition.noResolve),
+        });
+        break;
+      case "ipAsn":
+        addBucket(ipAsns, condition.value, {
+          index,
+          resolves: ipResolves(condition.noResolve),
+        });
+        break;
+      case "sourceIp": {
+        const normalized = normalizeIpOrCidr(condition.value);
+        if (!sourceIps.has(normalized)) sourceIps.set(normalized, index);
+        break;
+      }
+      case "processName":
+        if (!processNames.has(condition.value)) processNames.set(condition.value, index);
+        break;
+      case "macAddress": {
+        const lowerValue = condition.value.toLowerCase();
+        if (!macAddresses.has(lowerValue)) macAddresses.set(lowerValue, index);
+        break;
+      }
+      case "port":
+        ports.push({ index, from: condition.from, to: condition.to ?? condition.from });
+        break;
+      case "sourcePort":
+        sourcePorts.push({ index, from: condition.from, to: condition.to ?? condition.from });
+        break;
+      case "network":
+        if (!networks.has(condition.value)) networks.set(condition.value, index);
+        break;
+      case "ruleSet":
+        if (!builtinRuleSets.has(condition.id)) builtinRuleSets.set(condition.id, index);
+        break;
+      case "ruleSetSource": {
+        const native = mapped.get(condition);
+        if (!native || conflictedUrls.has(native.url)) return;
+        const canonical = sources.get(native.url)?.nativeName ?? native.id;
+        addBucket(externalRuleSets, canonical, { index, native });
+        break;
+      }
+    }
+  };
+  profile.routes.forEach((route, i) => {
+    const prev = firstShadow(route.when);
+    if (prev !== undefined)
+      warn("SHADOWED_ROUTE", `routes[${i}]`, route, `Route is shadowed by routes[${prev}]`);
+    recordAtom(route.when, i);
   });
   reference(profile.fallback, "fallback", profile);
   profile.cases?.forEach((c, i) => reference(c.expect, `cases[${i}].expect`, c));

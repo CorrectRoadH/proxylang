@@ -387,8 +387,14 @@ async function main(args: string[]): Promise<number> {
       }
       if (!input || typeof input !== "object" || Array.isArray(input))
         return failure("INVALID_REQUEST");
-      const { ruleSets, ...request } = input as Record<string, unknown>;
-      const assume: { hit: RuleSet[]; miss: RuleSet[] } = { hit: [], miss: [] };
+      const { ruleSets, restMiss, ...request } = input as Record<string, unknown>;
+      if (restMiss !== undefined && typeof restMiss !== "boolean")
+        return failure("INVALID_REQUEST", { paths: ["restMiss"] });
+      const assume: { hit: RuleSet[]; miss: RuleSet[]; restMiss?: boolean } = {
+        hit: [],
+        miss: [],
+        ...(restMiss !== undefined ? { restMiss } : {}),
+      };
       if (ruleSets !== undefined) {
         if (!ruleSets || typeof ruleSets !== "object" || Array.isArray(ruleSets))
           return failure("INVALID_REQUEST", { paths: ["ruleSets"] });

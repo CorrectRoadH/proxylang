@@ -58,13 +58,16 @@ export function evaluate(
           : model.target.engine === "surge" && condition.includeSniffed
             ? [request.domain, request.sniffedDomain]
             : [request.domain];
+        const expected = condition.value.toLowerCase();
         return {
-          matched: candidates.some(
-            (v) =>
-              v !== undefined &&
-              (v === condition.value ||
-                (condition.type === "domainSuffix" && v.endsWith("." + condition.value))),
-          ),
+          matched: candidates.some((v) => {
+            if (v === undefined) return false;
+            const lower = v.toLowerCase();
+            return (
+              lower === expected ||
+              (condition.type === "domainSuffix" && lower.endsWith("." + expected))
+            );
+          }),
         };
       }
       case "ipCidr":

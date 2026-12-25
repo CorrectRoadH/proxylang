@@ -176,7 +176,7 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
     visited.add(id);
   };
   if (resources.length <= 1000) for (const id of ids) visit(id);
-  const formats = new Map<string, string>();
+  const formats = new Map<string, { settings: string; id?: string }>();
   const checkCondition = (c: SurgeCondition, depth: number, path: string): void => {
     if (depth > 10) {
       error("LOGICAL_DEPTH_EXCEEDED", path);
@@ -199,8 +199,9 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
       if (c.url) {
         const key = c.url;
         const settings = `${c.format}:${c.intervalSeconds ?? 86400}`;
-        if (formats.has(key) && formats.get(key) !== settings) error("RULESET_FORMAT_CONFLICT");
-        formats.set(key, settings);
+        const previous = formats.get(key);
+        if (previous && previous.settings !== settings) error("RULESET_FORMAT_CONFLICT");
+        if (!previous) formats.set(key, { settings, id: c.id });
       }
     }
   };
@@ -210,13 +211,19 @@ export function compileSurgeProfile(input: unknown): SurgeProfileCompilation {
   }
   checkPolicy(p.fallback, "fallback");
   if (diagnostics.some((d) => d.severity === "error")) return failure();
-  if (formats.size)
+  let unindexedRuleSet = false;
+  for (const { id } of formats.values()) {
+    if (!id) {
+      if (unindexedRuleSet) continue;
+      unindexedRuleSet = true;
+    }
     diagnostics.push({
       severity: "warning",
       code: "EXTERNAL_RULESET_UNVERIFIED",
-      path: "rules",
-      message: "External rule sets are resolved by the client, not by the compiler.",
+      path: id ? `ruleSets.${id}` : "rules",
+      message: "External content is owned by the client",
     });
+  }
   for (const key of Object.keys(p.extraGeneral ?? {}))
     diagnostics.push({
       severity: "warning",

@@ -57,7 +57,7 @@ proxylang explain --profile phone --request '{"domain":"chat.example"}'
 
 ### 域名与嗅探
 
-请求的 `domain` 是连接时已知的目标域名，`sniffedDomain` 是客户端从 TLS SNI 或 HTTP Host 嗅探到的有效结果。proxylang 不模拟 SNI 与 Host 冲突时的选择。
+请求的 `domain` 是连接时已知的目标域名，`sniffedDomain` 是客户端从 TLS SNI 或 HTTP Host 嗅探到的有效结果。域名与后缀条件比较时不区分大小写。proxylang 不模拟 SNI 与 Host 冲突时的选择。
 
 | 目标 | 域名条件读取的候选域名 |
 | --- | --- |
@@ -91,6 +91,7 @@ proxylang 不模拟解析失败，也不模拟多地址时客户端选择哪一�
 
 - 案例的 `assume.hit` 与 `assume.miss` 只能列出这份 Profile 的路由实际用到的规则集对象，否则报 `ASSUMPTION_UNKNOWN_RULESET`。
 - 两个规则集对象在目标上去重成同一个原生定义时，必须给出相同的假设，否则报 `INVALID_ASSUMPTIONS`。
+- `assume.restMiss: true` 在完成 `hit` 与 `miss` 校验后，将这份 Profile 路由用到的其余规则集自动视为不命中；`restMiss` 须为布尔值，否则报 `INVALID_ASSUMPTIONS`。
 - 一个案例在某份 Profile 上的结果是 `indeterminate` 时，这个案例失败，并提示需要补充的信息。
 
 请求字段、返回结构与错误见 [library](library.md)，命令参数见 [CLI](../build/cli.md#explain)。

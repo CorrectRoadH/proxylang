@@ -299,8 +299,12 @@ import {
   type CaseResult,
 } from "proxylang";
 const request: RouteRequest = { domain: "example.com", resolvedIp: "192.0.2.7", network: "tcp" };
-const assumptions: Assumptions = { hit: [] };
+const assumptions: Assumptions = { hit: [], restMiss: true };
 const explained = explainProfile(flattened, request, assumptions);
+explainProfile(flattened, request, { restMiss: false });
+// @ts-expect-error restMiss must be boolean
+const badRestMiss: Assumptions = { restMiss: "true" };
+void badRestMiss;
 if (explained.ok) {
   const value: Explanation = explained.explanation;
   const exit: string | undefined = value.exit;

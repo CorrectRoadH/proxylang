@@ -49,7 +49,7 @@ check failed: 1 profile, 1 case
 
 `--profile` 是构建定义 `profiles` 中的键。`--request` 与 `--request-file` 必须且只能给一个，内容是一个 [RouteRequest](../routing-cases/library.md#routerequest) JSON 对象。请求文件按调用目录解析，必须是不超过 1 MiB 的 UTF-8 普通文件，允许 BOM。
 
-请求 JSON 中的规则集假设写成 `"ruleSets": { "<id>": true | false }`，CLI 在这份 Profile 用到的规则集中按 id 查找对象，再转换为 `Assumptions`；找不到时报 `ASSUMPTION_UNKNOWN_RULESET`。
+请求 JSON 中的规则集假设写成 `"ruleSets": { "<id>": true | false }`，CLI 在这份 Profile 用到的规则集中按 id 查找对象，再转换为 `Assumptions`；找不到时报 `ASSUMPTION_UNKNOWN_RULESET`。可选顶层布尔字段 `"restMiss": true` 将其余未列出的规则集自动视为不命中；非布尔值报 `INVALID_REQUEST`，路径为 `["restMiss"]`。
 
 参数结构在加载配置前检查；请求内容在配置加载并通过规范化之后才解析，所以配置错误优先报告。
 

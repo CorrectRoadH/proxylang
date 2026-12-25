@@ -15,6 +15,7 @@ import {
   runBuild,
   explainProfile,
   ruleSet,
+  surge,
   type RouteCase,
 } from "proxylang";
 const target = { engine: "surge", platform: "macos", version: "6.12.0" } as const;
@@ -232,4 +233,59 @@ test("case assumption errors are collected independently of target failures with
     );
   assert.ok(checked.cases.every((c) => c.outcome === "skipped"));
   assert.ok(checked.profiles[0]?.diagnostics.some((d) => d.path === "cases[2].assume.hit"));
+});
+
+// @feature docs/feature/routing-cases/README.md#假设
+test("cases support restMiss and report invalid restMiss type at cases[i].assume.restMiss", () => {
+  const first = ruleSet({ id: "first", surge: { url: "https://rules.example.com/first.txt" } });
+  const second = ruleSet({ id: "second", surge: { url: "https://rules.example.com/second.txt" } });
+  const base = defineProfile({
+    target,
+    proxies: [],
+    groups: [],
+    routes: [
+      defineRoutes({ when: surge.ruleSets.lan, to: outbound.reject }),
+      defineRoutes({ when: first, to: outbound.rejectDrop }),
+      defineRoutes({ when: second, to: outbound.direct }),
+    ],
+    fallback: outbound.rejectNoDrop,
+    cases: [
+      {
+        name: "all rule sets miss",
+        request: {},
+        assume: { restMiss: true },
+        expect: outbound.rejectNoDrop,
+      },
+      {
+        name: "hit second while others miss",
+        request: {},
+        assume: { hit: [second], restMiss: true },
+        expect: outbound.direct,
+      },
+    ],
+  });
+  const ok = checkBuild(defineBuild({ profiles: { one: base } }));
+  assert.equal(ok.code, "CHECKED");
+  assert.ok(ok.cases.every((c) => c.ok));
+
+  const invalid = defineProfile({
+    ...base,
+    cases: [
+      {
+        name: "invalid restMiss",
+        request: {},
+        assume: { restMiss: "true" as never },
+        expect: outbound.direct,
+      },
+    ],
+  });
+  const failed = checkBuild(defineBuild({ profiles: { one: invalid } }));
+  assert.equal(failed.code, "CHECK_FAILED");
+  assert.ok(
+    failed.profiles[0]?.diagnostics.some(
+      (d) => d.code === "INVALID_ASSUMPTIONS" && d.path === "cases[0].assume.restMiss",
+    ),
+    JSON.stringify(failed.profiles[0]?.diagnostics),
+  );
+  assert.ok(failed.cases.every((c) => c.outcome === "skipped"));
 });
